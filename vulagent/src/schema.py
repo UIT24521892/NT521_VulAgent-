@@ -270,6 +270,9 @@ def _selftest() -> int:
 
 # ───────────────────────── CLI ─────────────────────────
 def main() -> int:
+    # Import trễ: module này còn được import như thư viện (run_pipeline, test) từ nhiều sys.path.
+    from portable import setup_stdio
+    setup_stdio()  # trước parse_args: --help, self-test và báo cáo in tiếng Việt/emoji
     ap = argparse.ArgumentParser(description="Validate JSON output VulAgent (C0.3).")
     ap.add_argument("path", nargs="?", help="file .json hoặc thư mục fixture")
     ap.add_argument("--repo", action="store_true", help="dùng schema output repo (mặc định cho thư mục)")

@@ -29,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 from pipeline import parse_json  # noqa: E402
+from portable import posix_str, setup_stdio  # noqa: E402
 
 GROUPS = {
     0: "Aggregator không giữ candidate nào",
@@ -79,6 +80,7 @@ def fn_group(rec, true_cwe):
 
 
 def main():
+    setup_stdio()  # trước parse_args: --help và lỗi tham số cũng in tiếng Việt
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gt", type=Path, required=True)
     ap.add_argument("--run", type=Path, required=True, help="Thư mục lượt chạy (có traces/)")
@@ -86,7 +88,8 @@ def main():
     args = ap.parse_args()
 
     gt = {}
-    for raw in args.gt.open(encoding="utf-8", errors="ignore"):
+    # utf-8-sig: bỏ BOM nếu file được lưu trên Windows (không thì dòng đầu bị bỏ qua lặng lẽ).
+    for raw in args.gt.open(encoding="utf-8-sig", errors="ignore"):
         try:
             o = json.loads(raw)
         except json.JSONDecodeError:
@@ -117,7 +120,7 @@ def main():
             fn_groups[fn_group(rec, true_cwe)].append(idx)
 
     result = {
-        "run": str(args.run), "confusion": dict(confusion),
+        "run": posix_str(args.run), "confusion": dict(confusion),
         "fn_groups": {f"{k}. {GROUPS[k]}": sorted(v) for k, v in sorted(fn_groups.items())},
         "pruner_output": {"calls": pruner_calls, "unparseable": pruner_unparsed,
                           "unparseable_ending_mid_text": pruner_cut},
@@ -134,7 +137,7 @@ def main():
         print(f"  {k}: {n}")
     if args.out:
         p = Path(str(args.out) + ".json")   # không dùng with_suffix: tiền tố có thể chứa dấu chấm
-        p.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+        p.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
         print(f"Đã ghi: {p}")
 
 

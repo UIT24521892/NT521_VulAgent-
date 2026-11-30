@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import fcntl
 import hashlib
 import json
 import os
@@ -37,10 +36,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from llm import AnthropicBackend, OpenAICompatBackend, PrefixReplayBackend, ReplayBackend, LLMError  # noqa: E402
+from llm import (DEFAULT_MAX_TOKENS, AnthropicBackend, LLMError, OpenAICompatBackend,  # noqa: E402
+                 PrefixReplayBackend, ReplayBackend)
 from pipeline import (PRUNER, V2_PRUNER_MAX_TOKENS, VALIDATOR, PromptStore, Sample,  # noqa: E402
                       analyse, analyse_cot, verify_candidates)
 from schema import validate_prototype_output                   # noqa: E402
+from portable import (lock_exclusive_nonblocking, path_from_meta, posix_str,  # noqa: E402
+                      setup_stdio, unlock)
 
 UPSTREAM = ROOT / "upstream" / "VulAgent"
 DEFAULT_PROMPTS = UPSTREAM / "Quickly reproduce the experiment" / "prompt_template"
@@ -50,10 +52,13 @@ FIXTURE_IDX = re.compile(r"_(\d+)_full\.json$")
 
 
 def load_env_file(path: Path) -> None:
-    """Nạp KEY=VALUE từ .env vào os.environ (không ghi đè biến đã có, không in giá trị)."""
+    """Nạp KEY=VALUE từ .env vào os.environ (không ghi đè biến đã có, không in giá trị).
+
+    `utf-8-sig` bỏ BOM mà Notepad trên Windows hay chèn; `splitlines` nhận cả CRLF.
+    """
     if not path.is_file():
         return
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -63,7 +68,7 @@ def load_env_file(path: Path) -> None:
 
 def read_records(path: Path):
     """Trả (số dòng 1-based, record) cho mỗi dòng JSON hợp lệ có idx và func."""
-    with path.open(encoding="utf-8") as f:
+    with path.open(encoding="utf-8-sig") as f:   # -sig: chấp nhận BOM, file không BOM đọc như utf-8
         for n, line in enumerate(f, 1):
             line = line.strip()
             if not line:
@@ -75,7 +80,9 @@ def read_records(path: Path):
 
 def index_fixtures(root: Path) -> dict[str, list[Path]]:
     idx: dict[str, list[Path]] = {}
-    for p in sorted(root.rglob("*_full.json")):
+    # Sắp theo các thành phần dạng "/" (phân biệt hoa thường): trên POSIX trùng thứ tự sorted(Path)
+    # cũ; trên Windows tránh so sánh không phân biệt hoa thường làm đổi fixture được chọn.
+    for p in sorted(root.rglob("*_full.json"), key=lambda p: p.as_posix().split("/")):
         m = FIXTURE_IDX.search(p.name)
         if m:
             idx.setdefault(m.group(1), []).append(p)
@@ -95,7 +102,7 @@ def load_verification_baseline(path: Path, data: Path, provider: str, model: str
     if (meta.get("backend"), meta.get("provider"), meta.get("model"), meta.get("skip")) != (
             "api", provider, model, []):
         raise ValueError("đối chứng phải dùng cùng provider/model và có context")
-    baseline_data = Path(meta["data"])
+    baseline_data = path_from_meta(meta["data"])   # meta có thể do Windows ghi (dấu \)
     if data.resolve() not in (baseline_data.resolve(), (ROOT / baseline_data).resolve()):
         raise ValueError("--data phải trỏ tới file dữ liệu của lượt đối chứng")
 
@@ -116,7 +123,18 @@ def load_verification_baseline(path: Path, data: Path, provider: str, model: str
     return baseline, hashlib.sha256(raw).hexdigest()
 
 
+def positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"phải là số nguyên dương: {text!r}") from None
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"phải là số nguyên dương: {text!r}")
+    return value
+
+
 def main() -> int:
+    setup_stdio()
     with ExitStack() as stack:
         return run_pipeline(stack)
 
@@ -147,6 +165,13 @@ def run_pipeline(stack: ExitStack) -> int:
     ap.add_argument("--no-upstream-quirks", action="store_true",
                     help="Sửa lỗi hoán đổi proj/name của repo gốc (mặc định giữ để tái hiện)")
     ap.add_argument("--confirm-paid", action="store_true", help="Xác nhận gọi API tốn phí")
+    ap.add_argument("--max-tokens", type=positive_int, metavar="N",
+                    help=f"Trần token output cho mỗi lời gọi API (mặc định {DEFAULT_MAX_TOKENS} như "
+                         "paper; với Claude gồm cả token suy nghĩ). Chỉ dùng với --backend api. "
+                         "Thứ tự ưu tiên: giá trị pipeline đặt riêng cho một lời gọi (UnifiedPruner "
+                         f"của --verification-v2-from: {V2_PRUNER_MAX_TOKENS}) > --max-tokens > "
+                         f"mặc định. Đặt khác {DEFAULT_MAX_TOKENS} là LỆCH GIAO THỨC; được ghi vào run_meta.json và "
+                         "provenance của từng mẫu")
     args = ap.parse_args()
 
     if args.verification_v2_from and (
@@ -167,8 +192,11 @@ def run_pipeline(stack: ExitStack) -> int:
     if args.ids:
         wanted = {s.strip() for s in args.ids.split(",") if s.strip()}
     if args.ids_file:
-        wanted = (wanted or set()) | {l.strip() for l in args.ids_file.read_text(encoding="utf-8").splitlines()
+        wanted = (wanted or set()) | {l.strip() for l in args.ids_file.read_text(encoding="utf-8-sig").splitlines()
                                    if l.strip() and not l.lstrip().startswith("#")}
+
+    if args.max_tokens is not None and args.backend != "api":
+        ap.error("--max-tokens chỉ có nghĩa với --backend api")
 
     fixtures = {}
     if args.backend == "replay":
@@ -185,8 +213,9 @@ def run_pipeline(stack: ExitStack) -> int:
             ap.error("--backend api cần --limit hoặc --ids để giới hạn số mẫu")
         load_env_file(ROOT / ".env")
         try:
-            api_backend = (AnthropicBackend() if args.provider == "anthropic"
-                           else OpenAICompatBackend())
+            backend_kwargs = {} if args.max_tokens is None else {"max_tokens": args.max_tokens}
+            api_backend = (AnthropicBackend(**backend_kwargs) if args.provider == "anthropic"
+                           else OpenAICompatBackend(**backend_kwargs))
         except LLMError as e:
             print(f"Không khởi tạo được backend API ({args.provider}): {e}", file=sys.stderr)
             return 2
@@ -231,7 +260,7 @@ def run_pipeline(stack: ExitStack) -> int:
             ap.error(f"không đọc được run_meta của lượt gốc: {e}")
         if (pmeta.get("provider"), pmeta.get("model")) != (args.provider, api_backend.model):
             ap.error("lượt gốc phải cùng provider/model với lượt này")
-        prefix = {"from": str(args.reuse_prefix_from), "baseline_skip": pmeta.get("skip"),
+        prefix = {"from": posix_str(args.reuse_prefix_from), "baseline_skip": pmeta.get("skip"),
                   "live_agents": [PRUNER, VALIDATOR]}
 
     (args.out / "traces").mkdir(parents=True, exist_ok=True)
@@ -240,29 +269,34 @@ def run_pipeline(stack: ExitStack) -> int:
     if verification is not None:
         lock = stack.enter_context((args.out / ".verification.lock").open("a"))
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_exclusive_nonblocking(lock)
         except BlockingIOError:
             ap.error("lượt v2 này đang chạy trong một tiến trình khác")
+        stack.callback(unlock, lock)   # mở khóa trước khi đóng file (LIFO trong ExitStack)
         if config_path.exists():
             if json.loads(config_path.read_text(encoding="utf-8")) != verification:
                 ap.error("cấu hình v2 khác lượt trước, hãy dùng thư mục --out mới")
         elif pred_path.exists():
             ap.error("thư mục --out đã có dự đoán của lượt khác")
         else:
-            config_path.write_text(json.dumps(verification, indent=2), encoding="utf-8")
+            config_path.write_text(json.dumps(verification, indent=2), encoding="utf-8", newline="\n")
     elif config_path.exists():
         ap.error("thư mục --out dành cho lượt verification_v2")
 
     done = set()
     if pred_path.exists():   # chạy tiếp: bỏ qua dòng dữ liệu đã có kết quả
-        done = {json.loads(l)["line"] for l in pred_path.read_text(encoding="utf-8").splitlines() if l.strip()}
+        # Tách theo byte b"\n", không dùng str.splitlines(): hàm đó còn tách ở U+0085/U+2028/U+2029,
+        # mà json.dumps(ensure_ascii=False) để nguyên các ký tự này trong chuỗi output model.
+        # json.loads bỏ qua "\r" cuối dòng nên file CRLF vẫn đọc được.
+        done = {json.loads(l)["line"] for l in pred_path.read_bytes().split(b"\n") if l.strip()}
 
     decisions, errors_by_stage = Counter(), Counter()
     totals = Counter()
     schema_fail, no_fixture, multi_fixture, upstream_diff = [], [], [], []
     n_run = 0
 
-    with pred_path.open("a", encoding="utf-8") as out:
+    # newline="\n": không để Windows đổi \n thành \r\n (sha256 theo byte của predictions.jsonl)
+    with pred_path.open("a", encoding="utf-8", newline="\n") as out:
         for line_no, rec in records:
             sid = str(rec["idx"])
             if wanted is not None and sid not in wanted:
@@ -283,16 +317,18 @@ def run_pipeline(stack: ExitStack) -> int:
                     multi_fixture.append(sid)
                 fx = json.loads(paths[0].read_text(encoding="utf-8"))
                 backend = ReplayBackend(fx)
-                provenance["fixture"] = str(paths[0].relative_to(args.replay_dir))
+                provenance["fixture"] = posix_str(paths[0].relative_to(args.replay_dir))
                 provenance["upstream_flag"] = fx.get("final_vulnerability_reported")
             else:
                 backend = api_backend
                 provenance["model"] = backend.model
+                if args.max_tokens is not None and args.max_tokens != DEFAULT_MAX_TOKENS:
+                    provenance["max_tokens"] = api_backend.max_tokens   # chỉ khi lệch mặc định
                 if prefix is not None:
                     tpath = args.reuse_prefix_from / "traces" / f"{sid}_L{line_no}.json"
                     trace = json.loads(tpath.read_text(encoding="utf-8"))["trace"]
                     backend = PrefixReplayBackend(trace, api_backend, prefix["live_agents"])
-                    provenance["prefix_from"] = str(tpath)
+                    provenance["prefix_from"] = posix_str(tpath)
 
             sample = Sample.from_record(rec)
             if verification is not None:
@@ -313,7 +349,7 @@ def run_pipeline(stack: ExitStack) -> int:
                 schema_fail.append((sid, errs))
 
             (args.out / "traces" / f"{sid}_L{line_no}.json").write_text(
-                json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+                json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
             slim = {k: v for k, v in result.items() if k != "trace"}
             out.write(json.dumps(slim, ensure_ascii=False) + "\n")
             out.flush()
@@ -336,11 +372,12 @@ def run_pipeline(stack: ExitStack) -> int:
     meta = {
         "run_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
         "command": " ".join(sys.argv),
-        "mode": args.mode, "prompt_dir": str(prompt_dir),
-        "data": str(args.data), "backend": args.backend,
+        "mode": args.mode, "prompt_dir": posix_str(prompt_dir),
+        "data": posix_str(args.data), "backend": args.backend,
         "provider": args.provider if args.backend == "api" else None,
-        "replay_dir": str(args.replay_dir) if args.replay_dir else None,
+        "replay_dir": posix_str(args.replay_dir) if args.replay_dir else None,
         "model": api_backend.model if api_backend else "upstream-published-output",
+        "max_tokens": api_backend.max_tokens if api_backend else None,
         "upstream_commit": upstream_commit(),
         "upstream_quirks": not args.no_upstream_quirks, "skip": args.skip,
         "prompt_sha256": prompts.sha256_all(),
@@ -356,7 +393,8 @@ def run_pipeline(stack: ExitStack) -> int:
         meta["verification"] = verification
     if prefix is not None:
         meta["prefix_replay"] = prefix
-    (args.out / "run_meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    (args.out / "run_meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False),
+                                         encoding="utf-8", newline="\n")
 
     print(f"Đã chạy {n_done} mẫu ({args.backend}). Quyết định: {dict(decisions)}")
     if errors_by_stage:

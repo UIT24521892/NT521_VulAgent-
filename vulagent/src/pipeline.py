@@ -85,8 +85,18 @@ class PromptStore:
         return self._cache[agent]
 
     def sha256_all(self) -> dict[str, str]:
-        return {p.stem: hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in sorted(self.root.glob("*.txt"))}
+        """sha256 từng file prompt, băm trên byte đã đổi `\\r\\n` → `\\n`.
+
+        Lý do: Git for Windows mặc định `core.autocrlf=true` nên prompt `.txt` khi checkout
+        thành CRLF; băm byte thô sẽ ra `prompt_sha256` khác các lượt đã chạy trên macOS/Linux
+        dù nội dung gửi model vẫn như nhau (`get()` đọc text, universal newlines đã bỏ `\\r`).
+        File LF không đổi byte khi chuẩn hóa, nên hash của file LF trùng đúng giá trị cũ trong
+        `results/raw/*/run_meta.json` và `experiment_manifest.yaml`. `\\r` đứng riêng không
+        thay (khác `get()` một chút, nhưng không file prompt nào có ký tự này).
+        Xếp theo tên file phân biệt hoa thường: trên Windows, so sánh `Path` bỏ qua hoa thường
+        nên thứ tự khóa (và byte `run_meta.json`) có thể khác macOS/Linux."""
+        return {p.stem: hashlib.sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+                for p in sorted(self.root.glob("*.txt"), key=lambda p: p.name)}
 
 
 # ───────────────────────── Parse ─────────────────────────

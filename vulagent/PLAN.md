@@ -14,7 +14,7 @@ Nguồn chuẩn: [REQUIREMENTS.md](REQUIREMENTS.md). Phần này thay cho mọi 
 |---|---|---|---|
 | Kiểm chứng số công bố | Tính lại metric từ output tác giả công bố | ✅ Qwen3 SEVEN khớp cả 6 cột; Qwen3 PrimeVul khớp P-C/P-R/VPS; GPT-4o PrimeVul lệch < 0.5 điểm | 0 |
 | RQ1 — VulAgent trên SVEN | Chạy đủ 83 cặp, bảng 6 metric | ✅ 1 lượt (ACC 62.65, F1 56.94, FPR 24.10, P-C 28.92, P-R 3.61, VPS 25.30) — [seven_claude_haiku.json](results/tables/seven_claude_haiku.json) | 2 lượt nữa nếu muốn "3 lượt" như ACL: ~2 × lượt đã chạy |
-| RQ1 — baseline CoT cùng model, cùng ID | Viết `--mode cot` (1 lời gọi/mẫu, cùng context) + chạy SEVEN | ❌ chưa có mã | rất rẻ: 166 lời gọi |
+| RQ1 — baseline CoT cùng model, cùng ID | Viết `--mode cot` (1 lời gọi/mẫu, cùng context) + chạy SEVEN | ⚠️ mã đã có (`fc236cb`, có test), chưa chạy | rất rẻ: 166 lời gọi |
 | RQ1 — VulAgent trên PrimeVul | Chạy 435 cặp hoặc tập con có quy tắc công khai | ❌ chưa chạy | toàn bộ ≈ 5.2 × lượt SEVEN; tập con 100 cặp ≈ 1.2 × |
 | RQ2 — nhiều backend | Không chạy lại 3 model của bài; thay bằng: số công bố Qwen3 tính lại + Haiku của nhóm | ✅ bảng ở [error_analysis §1](docs/error_analysis.md) | 0 |
 | RQ3 — có/không context | Chạy SEVEN với `--skip context` | ✅ 1 lượt (VPS 28.92 không context vs 25.30 có context; chưa tách được khỏi biến thiên giữa lượt) — [error_analysis §6](docs/error_analysis.md); ✅ lượt (a) + nhánh đo nhiễu: context làm Pruner bác nhiều hơn (13/16 mẫu đổi cùng chiều, p ≈ 0,02), không cải thiện VPS — [§7–§8](docs/error_analysis.md) | (a) 292 + nhiễu 290 lời gọi |
@@ -55,8 +55,8 @@ Mục này là danh sách việc để chia cho cả nhóm. Mỗi việc có ng�
 |---|---|---|---|---|---|
 | T0 Chia sẻ kết quả thô + chốt thông tin nhóm | người đang giữ máy chạy | `[CHƯA CHỐT]` | không | — | ❌ |
 | T1 Dựng môi trường và kiểm tra tái lập | mỗi thành viên | cả nhóm | không | T0 | ❌ |
-| T2 Baseline CoT (RQ1) | B viết mã, C chạy và chấm | `[CHƯA CHỐT]` | có, ~166 lời gọi | T1 | ❌ |
-| T3 PrimeVul tập con 100 cặp (RQ1) | C | `[CHƯA CHỐT]` | có, ~1.850 lời gọi | T1 | ❌ |
+| T2 Baseline CoT (RQ1) | B viết mã, C chạy và chấm | `[CHƯA CHỐT]` | có, ~166 lời gọi | T1 | ⚠️ mã xong (`fc236cb`), chưa chạy API |
+| T3 PrimeVul tập con 100 cặp (RQ1) | C | `[CHƯA CHỐT]` | có, ~1.850 lời gọi | T1 | ⚠️ `make_subset.py` xong (`fc236cb`); chưa commit danh sách cặp, chưa chạy API |
 | T4 Kịch bản demo + video dự phòng | A | `[CHƯA CHỐT]` | ~10 lời gọi khi quay | T0 | ❌ |
 | T5 Biện luận: ≥ 3 ca + ưu/nhược + threats | A + C | `[CHƯA CHỐT]` | không | T0 | ❌ |
 | T6 Review chéo phân tích RQ3 và pilot v2 | người không viết phần đó | `[CHƯA CHỐT]` | không | T0 | ❌ |
@@ -72,6 +72,7 @@ Thứ tự đề xuất: T0 → T1 ngay. Sau đó T2, T4, T5, T6 chạy song son
 `results/raw/` bị gitignore nên các thành viên khác chưa có trace. Không có trace thì không làm được T4, T5, T6.
 
 1. Trên máy đang giữ kết quả, từ thư mục `vulagent/`: `zip -r vulagent_raw_2026-11-24.zip results/raw/seven_claude_haiku* results/raw/demo_seven_pair_71_72 results/raw/dryrun_claude_71` (khoảng 37 MB; bỏ `replay_*` vì ai cũng tự tạo lại được offline). Ghi `shasum -a 256` của file zip.
+   Trên Windows (PowerShell): `Compress-Archive -Path results/raw/seven_claude_haiku*, results/raw/demo_seven_pair_71_72, results/raw/dryrun_claude_71 -DestinationPath vulagent_raw_2026-11-24.zip`, rồi `Get-FileHash -Algorithm SHA256 vulagent_raw_2026-11-24.zip`. Khác với `zip -r`, zip này đặt các thư mục ở gốc, không có tiền tố `results/raw/`; ghi rõ điều này cạnh link để người nhận bung vào `results/raw` (xem T1).
 2. Đưa file zip lên thư mục chung của nhóm, không đưa lên GitHub. Ghi link và shasum vào dòng nhật ký ROADMAP.
 3. Chốt và điền vào [../AGENT.md](../AGENT.md) mục 6 và [../ROADMAP.md](../ROADMAP.md) dòng đầu: tên A/B/C, hạn nộp, ngày thuyết trình, ngân sách API còn lại, ai giữ key.
 4. Bỏ hai dòng thừa ở cuối `vulagent/.env.example`, chưa commit, nếu không cố ý thêm: `git checkout vulagent/.env.example`.
@@ -90,14 +91,32 @@ python3 -m venv .venv && . .venv/bin/activate && pip install anthropic openai
 python3 -m unittest discover -s tests            # phải OK
 unzip ../vulagent_raw_2026-11-24.zip             # từ T0, bung ra results/raw/
 DATA='upstream/VulAgent/Quickly reproduce the experiment/seven_test_with_idx_context_cleaned.jsonl'
-python3 scripts/metrics.py --gt "$DATA" --pred results/raw/seven_claude_haiku/predictions.jsonl --out /tmp/chk
-diff <(python3 -m json.tool /tmp/chk.json) <(python3 -m json.tool results/tables/seven_claude_haiku.json)
+python3 scripts/metrics.py --gt "$DATA" --pred results/raw/seven_claude_haiku/predictions.jsonl --out results/raw/t1_check/seven_claude_haiku
 python3 scripts/show_trace.py results/raw/seven_claude_haiku/traces/71_L71.json | less
 ```
 
-Người chạy API thì `cp .env.example .env` và điền `ANTHROPIC_API_KEY`, `VULAGENT_MODEL=claude-haiku-5-5`, `VULAGENT_EFFORT=low`. Giữ nguyên các giá trị này để cùng điều kiện với các lượt đã chạy.
+**Trên Windows (PowerShell).** Clone `upstream` với `core.autocrlf=false`, tạo và kích hoạt venv theo [README — Chạy trên Windows (PowerShell)](README.md#chạy-trên-windows-powershell). Sau đó, từ `vulagent/`:
 
-**Xong khi:** test OK, `diff` rỗng (nếu lệch, chỉ cho phép khác ở trường đường dẫn hoặc thời gian), đọc được trace 71. Ghi kết quả T1 của từng người vào nhật ký.
+```powershell
+python -m unittest discover -s tests
+Expand-Archive ..\vulagent_raw_2026-11-24.zip -DestinationPath .   # zip tạo bằng Compress-Archive (T0): -DestinationPath results/raw
+$DATA = 'upstream/VulAgent/Quickly reproduce the experiment/seven_test_with_idx_context_cleaned.jsonl'
+python scripts/metrics.py --gt "$DATA" --pred results/raw/seven_claude_haiku/predictions.jsonl --out results/raw/t1_check/seven_claude_haiku
+python scripts/show_trace.py results/raw/seven_claude_haiku/traces/71_L71.json
+```
+
+Bung xong phải có `results/raw/seven_claude_haiku/predictions.jsonl`; nếu không thấy thì zip đã bung sai thư mục.
+
+**So bảng tạo lại với bảng đã commit (mọi hệ điều hành).** Hai lệnh dưới chạy y hệt trong bash, zsh và PowerShell khi đã kích hoạt venv (để có lệnh `python`). Lệnh đầu so hai file JSON sau khi `json.load` và in danh sách khóa cấp cao nhất có giá trị khác nhau; `[]` nghĩa là trùng. Lệnh sau so từng byte file `.pairs.csv` và phải in `True`.
+
+```
+python -c "import json,sys,pathlib; a,b=[json.loads(pathlib.Path(p).read_bytes()) for p in sys.argv[1:3]]; d=sorted(k for k in a.keys()|b.keys() if not a.get(k)==b.get(k)); print(d); sys.exit(1 if d else 0)" results/raw/t1_check/seven_claude_haiku.json results/tables/seven_claude_haiku.json
+python -c "import sys,pathlib; print(pathlib.Path(sys.argv[1]).read_bytes()==pathlib.Path(sys.argv[2]).read_bytes())" results/raw/t1_check/seven_claude_haiku.pairs.csv results/tables/seven_claude_haiku.pairs.csv
+```
+
+Người chạy API thì `cp .env.example .env` (PowerShell: `Copy-Item .env.example .env`, lưu UTF-8) và điền `ANTHROPIC_API_KEY`, `VULAGENT_MODEL=claude-haiku-5-5`, `VULAGENT_EFFORT=low`. Giữ nguyên các giá trị này để cùng điều kiện với các lượt đã chạy.
+
+**Xong khi:** test OK, lệnh so JSON in `[]` và lệnh so CSV in `True`, đọc được trace 71. Ghi kết quả T1 của từng người (kèm hệ điều hành) vào nhật ký.
 
 #### T2 — Baseline CoT cùng model, cùng ID (RQ1)
 

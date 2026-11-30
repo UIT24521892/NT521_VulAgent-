@@ -15,7 +15,50 @@ python3 scripts/metrics.py --gt "$U/Dataset/SEVEN_context/test_with_idx_context_
 python3 scripts/show_trace.py results/raw/replay_seven_qwen3/traces/71_L71.json   # đọc một ca
 ```
 
-`--backend replay` phát lại output từng agent mà repo gốc đã công bố; đó **không** phải kết quả nhóm chạy model. Chạy model thật: `--backend api --confirm-paid` cùng `--limit`/`--ids`, sau khi nhóm chốt key và ngân sách (xem [docs/reproduction_plan.md](docs/reproduction_plan.md) C1).
+`--backend replay` phát lại output từng agent mà repo gốc đã công bố; đó **không** phải kết quả nhóm chạy model. Chạy model thật: `--backend api --confirm-paid` cùng `--limit`/`--ids`, sau khi nhóm chốt key và ngân sách (xem [docs/reproduction_plan.md](docs/reproduction_plan.md) C1). Cờ `--max-tokens N` (chỉ với `--backend api`) nâng trần token output mỗi lời gọi so với mặc định 4096 của mọi lượt đã chạy — dùng nó là lệch điều kiện, phải ghi rõ khi báo cáo (giá trị được lưu ở `run_meta.json` và `provenance`).
+
+## Chạy trên Windows (PowerShell)
+
+Hướng dẫn này **chưa được thử trên máy Windows thật**. Bằng chứng tự động là job `windows-latest` của CI [../.github/workflows/tests.yml](../.github/workflows/tests.yml): chạy unit test, self-test và `--help` của các script, kiểm file prompt checkout ra không chứa CR. CI không chạy replay vì không clone `upstream/`.
+
+**Yêu cầu:** Python ≥ 3.10 (khi cài, chọn "Add python.exe to PATH"), Git for Windows. Trong PowerShell dùng `python` thay cho `python3`; nếu `python` không có trong PATH thì dùng `py -3`.
+
+**Clone repo gốc với `core.autocrlf=false`.** Git for Windows mặc định `core.autocrlf=true`, tức đổi LF thành CRLF khi checkout. Dữ liệu và prompt của repo gốc được băm sha256 theo byte ([experiment_manifest.yaml](experiment_manifest.yaml), `run_meta.json`), nên CRLF làm lệch mã băm. Repo của nhóm đã có [../.gitattributes](../.gitattributes) ép LF, nhưng repo gốc thì không.
+
+```powershell
+cd vulagent
+git clone -c core.autocrlf=false https://github.com/HotFrom/VulAgent upstream/VulAgent
+git -C upstream/VulAgent checkout 065467c
+git -C upstream/VulAgent ls-files --eol | Select-String "w/crlf"   # phải không in gì
+```
+
+Nếu đã lỡ clone theo cách thông thường, cách đơn giản và chắc chắn là xóa thư mục rồi clone lại bằng lệnh trên: `Remove-Item -Recurse -Force upstream/VulAgent`.
+
+**Môi trường ảo.** Phần offline chỉ dùng thư viện chuẩn; `anthropic`/`openai` chỉ cần khi chạy `--backend api`.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install anthropic openai
+```
+
+Nếu PowerShell chặn script kích hoạt, chạy `Set-ExecutionPolicy -Scope Process RemoteSigned` (chỉ có hiệu lực trong cửa sổ hiện tại) rồi kích hoạt lại.
+
+**Khối "Chạy thử" bằng PowerShell.** Dấu backtick (`` ` ``) ở cuối dòng là ký tự nối dòng, phải là ký tự cuối cùng của dòng; cũng có thể viết mỗi lệnh trên một dòng.
+
+```powershell
+python -m unittest discover -s tests
+$U = "upstream/VulAgent"
+python scripts/run_pipeline.py --data "$U/Dataset/SEVEN_context/test_with_idx_context_cleaned.jsonl" `
+    --replay-dir "$U/VulAgent_Seven/With contetxt/Qwen3" --out results/raw/replay_seven_qwen3
+python scripts/metrics.py --gt "$U/Dataset/SEVEN_context/test_with_idx_context_cleaned.jsonl" `
+    --pred results/raw/replay_seven_qwen3/predictions.jsonl --out results/tables/replay_seven_qwen3
+python scripts/show_trace.py results/raw/replay_seven_qwen3/traces/71_L71.json
+```
+
+Các khối bash khác trong repo chuyển theo cùng quy tắc: `python3` → `python`, `DATA='...'` → `$DATA = '...'`, `\` cuối dòng → backtick. Cách kiểm "bảng tạo lại trùng bảng đã commit" chạy được trên mọi hệ điều hành ở [PLAN.md §0.4 T1](PLAN.md#t1--dựng-môi-trường-và-kiểm-tra-tái-lập).
+
+**File `.env`:** `Copy-Item .env.example .env`, sửa bằng trình soạn thảo và lưu dạng UTF-8 (Notepad trên Windows 10/11 mặc định UTF-8). Không tạo `.env` bằng `echo ... > .env` trong Windows PowerShell 5.1, vì lệnh đó ghi UTF-16.
 
 ## Kiểm chứng tĩnh v2 trên SEVEN
 

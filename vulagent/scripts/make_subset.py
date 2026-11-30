@@ -28,6 +28,9 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+from portable import setup_stdio  # noqa: E402
+
 DEFAULT_SRC = ROOT / "upstream" / "VulAgent" / "Dataset" / "PrimeVul" / "primevul_test_paired.jsonl"
 # experiment_manifest.yaml → datasets.primevul_test.sha256
 EXPECTED_SRC_SHA256 = "82f443066dde5eb3fd07539dd811ef63344a2442f7abd242e9a86d62bfd8d885"
@@ -65,7 +68,17 @@ def select(pairs: list[dict], n: int, seed: int) -> tuple[list[dict], list[int]]
     return [pairs[k] for k in chosen], sorted(dups)
 
 
+def crlf_hint(raw: bytes) -> str:
+    """Gợi ý nguyên nhân khi file nguồn chứa CRLF (thường do Git for Windows `core.autocrlf=true`)."""
+    if b"\r\n" not in raw:
+        return ""
+    return ("\n  File nguồn chứa CRLF (\\r\\n): nhiều khả năng Git đã đổi kiểu xuống dòng khi checkout "
+            "(Windows, core.autocrlf=true) hoặc file bị lưu lại bằng trình soạn thảo. Clone lại upstream bằng "
+            "`git clone -c core.autocrlf=false ...` rồi chạy lại; không chuyển đổi tay vì shasum phải khớp byte gốc.")
+
+
 def main() -> int:
+    setup_stdio()  # trước parse_args: --help và lỗi tham số cũng in tiếng Việt
     ap = argparse.ArgumentParser(description="Chọn tập con cặp PrimeVul (PLAN §0.4 T3).")
     ap.add_argument("--src", type=Path, default=DEFAULT_SRC)
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "primevul_subset100.jsonl")
@@ -79,7 +92,12 @@ def main() -> int:
     raw = args.src.read_bytes()
     src_sha = hashlib.sha256(raw).hexdigest()
     if src_sha != EXPECTED_SRC_SHA256 and not args.allow_other_source:
-        print(f"shasum nguồn {src_sha} khác bản đã kiểm toán {EXPECTED_SRC_SHA256}", file=sys.stderr)
+        print(f"shasum nguồn {src_sha} khác bản đã kiểm toán {EXPECTED_SRC_SHA256}{crlf_hint(raw)}",
+              file=sys.stderr)
+        return 2
+    if b"\r\n" in raw:
+        # Kể cả với --allow-other-source: dòng CRLF sẽ đi nguyên vào subset (khác byte, khác shasum).
+        print(f"từ chối tạo tập con từ nguồn CRLF{crlf_hint(raw)}", file=sys.stderr)
         return 2
     lines = [l for l in raw.splitlines(keepends=True) if l.strip()]
     pairs = load_pairs(lines)
@@ -105,7 +123,7 @@ def main() -> int:
     ]
     rows = [f"{p['pair']}\t{p['line']}\t{p['idx_vul']}\t{p['idx_fix']}" for p in chosen]
     args.pairs_out.parent.mkdir(parents=True, exist_ok=True)
-    args.pairs_out.write_text("\n".join(header + rows) + "\n", encoding="utf-8")
+    args.pairs_out.write_text("\n".join(header + rows) + "\n", encoding="utf-8", newline="\n")
 
     print(f"Đã chọn {len(chosen)} cặp ({2 * len(chosen)} mẫu) từ {len(pairs)} cặp, loại cặp {dups}.")
     print(f"  {args.out}  sha256={subset_sha}")

@@ -25,6 +25,8 @@ project_521/
 ├── CLAUDE.md           # trỏ tới AGENT.md để Claude Code tự nạp
 ├── README.md           # tổng quan repo cho người đọc ngoài
 ├── ROADMAP.md          # kế hoạch tổng + trạng thái hiện tại + nhật ký
+├── .gitattributes      # ép LF khi checkout (prompt băm sha256 theo byte); *.csv giữ nguyên byte (CRLF)
+├── .github/workflows/  # CI tests.yml: unit test + self-test + --help trên Ubuntu/Windows/macOS, không gọi API
 ├── seminar_S05/        # PHẦN 1 – mini seminar (tạm dừng; chỉ ở máy, gitignore)
 │   ├── README.md       #   tổng quan, quyết định đã chốt
 │   ├── REQUIREMENTS.md #   yêu cầu nguyên văn của đề seminar (nguồn chuẩn)
@@ -45,11 +47,12 @@ project_521/
 │   ├── experiment_manifest.yaml  # khóa giao thức thực nghiệm, số liệu paper, shasum dữ liệu
 │   ├── .env.example    #   mẫu biến môi trường (không chứa key)
 │   ├── docs/           #   source_audit, reproduction_contract, reproduction_plan (C0–C5), error_analysis (RQ2/RQ4, FN theo khâu, ca demo)
-│   ├── scripts/        #   run_pipeline.py, show_trace.py, metrics.py, analyze_errors.py, compare_verification.py (chấm cải tiến v2)
-│   ├── src/            #   pipeline.py, llm.py (backend replay/api), schema.py (validator output)
-│   ├── tests/          #   test_pipeline.py (unittest, không cần mạng)
+│   ├── scripts/        #   run_pipeline.py, show_trace.py, metrics.py, analyze_errors.py, compare_verification.py (chấm cải tiến v2), make_subset.py (tập con PrimeVul)
+│   ├── src/            #   pipeline.py, llm.py (backend replay/api), schema.py (validator output), portable.py (helper tương thích hệ điều hành)
+│   ├── tests/          #   test_pipeline.py, test_verification.py, test_prefix_replay.py, test_make_subset.py, test_portable.py, test_scripts_portable.py (unittest, không cần mạng)
 │   ├── configs/        #   danh sách ID cố định (demo, R3, pilot kiểm chứng v2)
 │   ├── prompts_v2/     #   prompt Pruner và Validator của nhóm cho kiểm chứng tĩnh v2
+│   ├── prompts_cot/    #   prompt baseline CoT (--mode cot)
 │   ├── results/        #   tables/ (bảng tính lại được); raw/ (gitignore)
 │   ├── data/ slides/   #   đã tạo, còn rỗng
 │   ├── upstream/       #   clone repo gốc HotFrom/VulAgent (gitignore; có key nhúng, không dùng, không commit)

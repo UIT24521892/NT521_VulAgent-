@@ -31,6 +31,10 @@ from dataclasses import dataclass
 # chạy công bố đã lỗi hạ tầng ở agent đó.
 LLM_ERROR_SENTINEL = "ERROR: LLM call failed"
 
+# Trần output mặc định của backend API, theo repo gốc/paper. Với Claude, token suy nghĩ
+# cũng tính vào trần này. Đổi bằng `run_pipeline.py --max-tokens` là lệch giao thức.
+DEFAULT_MAX_TOKENS = 4096
+
 
 class LLMError(Exception):
     """Lời gọi LLM không cho ra văn bản dùng được (lỗi mạng, timeout, thiếu output...)."""
@@ -171,7 +175,7 @@ class OpenAICompatBackend(Backend):
                  base_url_env: str = "DASHSCOPE_BASE_URL",
                  model_env: str = "VULAGENT_MODEL",
                  max_retries: int = 2, timeout_s: float = 120.0,
-                 max_tokens: int = 4096):
+                 max_tokens: int = DEFAULT_MAX_TOKENS):
         key = os.environ.get(api_key_env, "").strip()
         base_url = os.environ.get(base_url_env, "").strip()
         self.model = os.environ.get(model_env, "").strip()
@@ -240,7 +244,7 @@ class AnthropicBackend(Backend):
                  model_env: str = "VULAGENT_MODEL",
                  effort_env: str = "VULAGENT_EFFORT",
                  max_retries: int = 2, timeout_s: float = 600.0,
-                 max_tokens: int = 4096):
+                 max_tokens: int = DEFAULT_MAX_TOKENS):
         key = os.environ.get(api_key_env, "").strip()
         self.model = os.environ.get(model_env, "").strip()
         if not key:

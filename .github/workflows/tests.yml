@@ -1,0 +1,72 @@
+# Test offline của VulAgent trên Linux, Windows, macOS.
+# Không dùng secret, không gọi API, không clone upstream/.
+# Cố ý KHÔNG đặt PYTHONUTF8 / PYTHONIOENCODING: trên Windows stdout là pipe,
+# nên bước --help cũng kiểm lỗi mã hóa khi in tiếng Việt.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.14"]
+    defaults:
+      run:
+        working-directory: vulagent
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Prompt checkout ra không chứa CR (Windows, core.autocrlf=true)
+        if: runner.os == 'Windows'
+        shell: python
+        run: |
+          import glob, sys
+          files = sorted(glob.glob("prompts_v2/*.txt") + glob.glob("prompts_cot/*.txt"))
+          if not files:
+              sys.exit("no prompt files found")
+          bad = [p for p in files if b"\r" in open(p, "rb").read()]
+          for p in files:
+              print(("CR  " if p in bad else "ok  ") + p)
+          sys.exit(1 if bad else 0)
+
+      - name: Unit test
+        run: python -m unittest discover -s tests -v
+
+      - name: Self-test metrics
+        run: python scripts/metrics.py --selftest
+
+      - name: Self-test schema
+        run: python src/schema.py --selftest
+
+      # Mỗi lệnh một bước: với pwsh (mặc định trên Windows), bước nhiều dòng
+      # chỉ lấy mã thoát của lệnh cuối.
+      - name: run_pipeline.py --help
+        run: python scripts/run_pipeline.py --help
+
+      - name: show_trace.py --help
+        run: python scripts/show_trace.py --help
+
+      - name: analyze_errors.py --help
+        run: python scripts/analyze_errors.py --help
+
+      - name: compare_verification.py --help
+        run: python scripts/compare_verification.py --help
+
+      - name: make_subset.py --help
+        run: python scripts/make_subset.py --help

@@ -5,12 +5,24 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from collections import Counter
 from pathlib import Path
 
-from metrics import build_pairs, pair_metrics, read_ground_truth, sample_metrics
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from metrics import build_pairs, pair_metrics, read_ground_truth, sample_metrics  # noqa: E402
+from portable import setup_stdio  # noqa: E402
 
 PILOT_IDS = Path(__file__).resolve().parent.parent / "configs" / "seven_verification_v2_pilot_ids.txt"
+
+
+def crlf_hint(raw: bytes) -> str:
+    """Gợi ý khi shasum lệch và file có CRLF: dữ liệu băm theo byte thô nên đổi kiểu xuống dòng là lệch."""
+    if b"\r\n" not in raw:
+        return ""
+    return (" — file chứa CRLF (\\r\\n): nhiều khả năng Git đã đổi kiểu xuống dòng khi checkout "
+            "(Windows, core.autocrlf=true) hoặc file bị lưu lại bằng trình soạn thảo; clone lại bằng "
+            "`git clone -c core.autocrlf=false ...` (với upstream) hoặc lấy lại file gốc")
 
 
 def read_rows(raw: bytes) -> dict:
@@ -71,9 +83,10 @@ def compare(gt_file: Path, baseline_dir: Path, run_dir: Path, pilot: bool) -> di
         raise ValueError("config không thuộc verification_v2")
     baseline_raw = (baseline_dir / "predictions.jsonl").read_bytes()
     if hashlib.sha256(baseline_raw).hexdigest() != config["baseline_predictions_sha256"]:
-        raise ValueError("file đối chứng khác cấu hình đã dùng để chạy")
-    if hashlib.sha256(gt_file.read_bytes()).hexdigest() != config["data_sha256"]:
-        raise ValueError("ground truth khác dữ liệu đã dùng để chạy")
+        raise ValueError("file đối chứng khác cấu hình đã dùng để chạy" + crlf_hint(baseline_raw))
+    gt_raw = gt_file.read_bytes()
+    if hashlib.sha256(gt_raw).hexdigest() != config["data_sha256"]:
+        raise ValueError("ground truth khác dữ liệu đã dùng để chạy" + crlf_hint(gt_raw))
 
     gt, order, duplicates = read_ground_truth(gt_file)
     if duplicates or len(gt) != 166 or Counter(gt.values()) != {0: 83, 1: 83}:
@@ -148,6 +161,7 @@ def compare(gt_file: Path, baseline_dir: Path, run_dir: Path, pilot: bool) -> di
 
 
 def main() -> None:
+    setup_stdio()  # trước parse_args: --help và lỗi tham số cũng in tiếng Việt
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gt", required=True, type=Path)
     parser.add_argument("--baseline", required=True, type=Path)
@@ -159,7 +173,7 @@ def main() -> None:
         report = compare(args.gt, args.baseline, args.run, args.pilot)
         output = json.dumps(report, indent=2, ensure_ascii=False)
         if args.out:
-            args.out.write_text(output + "\n", encoding="utf-8")
+            args.out.write_text(output + "\n", encoding="utf-8", newline="\n")
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.error(str(error))
     print(output)

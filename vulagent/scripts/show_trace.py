@@ -9,6 +9,10 @@ show_trace.py — In một trace của pipeline (results/raw/<lượt>/traces/<i
 import json
 import sys
 import textwrap
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from portable import setup_stdio  # noqa: E402
 
 
 def wrap(label: str, text, width: int = 100) -> str:
@@ -64,8 +68,24 @@ def show(path: str) -> None:
           f"{'không' if cost['prompt_tokens'] is None else cost['prompt_tokens'] + cost['completion_tokens']}")
 
 
+def main(argv: list[str]) -> int:
+    setup_stdio()  # trước mọi lần in, kể cả thông báo cách dùng
+    if not argv:
+        raise SystemExit(__doc__)          # như cũ: in hướng dẫn ra stderr, mã thoát 1
+    if argv[0] in ("-h", "--help"):
+        print(__doc__.strip("\n"))
+        return 0
+    status = 0
+    for p in argv:
+        try:
+            show(p)
+        except (OSError, json.JSONDecodeError) as e:   # đường dẫn sai/file hỏng: một dòng, không traceback
+            sys.stdout.flush()
+            print(f"show_trace.py: không đọc được trace '{p}': {getattr(e, 'strerror', None) or e}",
+                  file=sys.stderr)
+            status = 1
+    return status
+
+
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        raise SystemExit(__doc__)
-    for p in sys.argv[1:]:
-        show(p)
+    raise SystemExit(main(sys.argv[1:]))

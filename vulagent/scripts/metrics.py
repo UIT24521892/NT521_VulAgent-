@@ -41,6 +41,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from portable import setup_stdio  # noqa: E402
+
 PRED_FROM_FILENAME = re.compile(r"_(\d+)_full\.json$")
 LINE_RE = re.compile(r"^\s*(-?\d+)\s*[,\t ]+\s*([01])\s*$")
 
@@ -50,7 +53,8 @@ def read_ground_truth(path: Path):
     """Trả về (gt, order, dups): gt[idx]=target(0/1); order = danh sách idx theo thứ tự file;
     dups = danh sách (idx, trái_nhãn) cho idx xuất hiện hơn một lần."""
     gt, order, dups = {}, [], []
-    with path.open("r", encoding="utf-8", errors="ignore") as f:
+    # utf-8-sig: bỏ BOM nếu file được soạn/lưu trên Windows; không BOM thì đọc y như utf-8.
+    with path.open("r", encoding="utf-8-sig", errors="ignore") as f:
         for raw in f:
             ln = raw.strip()
             if not (ln.startswith("{") and ln.endswith("}")):
@@ -74,7 +78,7 @@ def read_cwe(path: Path):
     Trường có thể là chuỗi ('cwe-089') hoặc danh sách dạng chuỗi ("['CWE-703']").
     Mẫu thiếu trường thì không có trong kết quả."""
     out = {}
-    with path.open("r", encoding="utf-8", errors="ignore") as f:
+    with path.open("r", encoding="utf-8-sig", errors="ignore") as f:
         for raw in f:
             try:
                 obj = json.loads(raw)
@@ -122,7 +126,7 @@ def read_predictions_file(path: Path):
             dups.append((idx, preds[idx] != pred))
         preds[idx] = pred
 
-    with path.open("r", encoding="utf-8", errors="ignore") as f:
+    with path.open("r", encoding="utf-8-sig", errors="ignore") as f:
         for raw in f:
             ln = raw.strip()
             if not ln:
@@ -296,7 +300,8 @@ def write_outputs(out_prefix, sm, pm, coverage, pairs, preds, gt, warns, unknown
     if per_cwe:
         summary["per_cwe"] = per_cwe
     (out_prefix.with_suffix(".json")).write_text(
-        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
+    # CSV: module csv luôn ghi "\r\n" (mọi hệ điều hành); các file .pairs.csv đã commit là CRLF.
     with out_prefix.with_suffix(".pairs.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["pair_index", "vuln_idx", "pred_vuln", "fixed_idx", "pred_fixed",
@@ -314,6 +319,7 @@ def write_outputs(out_prefix, sm, pm, coverage, pairs, preds, gt, warns, unknown
 
 # ───────── Self-test ─────────
 def selftest():
+    setup_stdio()  # selftest() cũng được test gọi trực tiếp, không qua main()
     # 3 cặp: idx 1-2, 3-4, 5-6. target: vuln=1, fixed=0.
     gt = {1: 1, 2: 0, 3: 1, 4: 0, 5: 1, 6: 0}
     order = [1, 2, 3, 4, 5, 6]
@@ -352,6 +358,7 @@ def selftest():
 
 
 def main():
+    setup_stdio()  # trước parse_args: --help và lỗi tham số cũng in tiếng Việt
     ap = argparse.ArgumentParser(description="Tính metric VulAgent (sample + pair + VPS).")
     ap.add_argument("--gt", type=Path, help="File ground-truth .jsonl (có idx, target).")
     ap.add_argument("--pred", type=Path, help="File dự đoán kiểu results.txt.")
