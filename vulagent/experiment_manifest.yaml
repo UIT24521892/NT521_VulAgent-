@@ -86,6 +86,17 @@ datasets:
     pairs: 435                   # 870/2 — khớp số paper (435)
     pair_order: "xen kẽ liền kề: dòng chẵn(0-based)=vuln(target=1), dòng lẻ=fixed(target=0); cùng commit_url trong cặp. Ghép cặp THEO THỨ TỰ LIỀN KỀ (idx 2 vế KHÁC nhau → không ghép bằng idx)"
     sha256: "82f443066dde5eb3fd07539dd811ef63344a2442f7abd242e9a86d62bfd8d885"
+  primevul_subset100:            # tập con RQ1 (PLAN §0.4 T3), tạo 2026-11-30 bằng scripts/make_subset.py tại commit fc236cb
+    path: "data/primevul_subset100.jsonl"   # gitignore; tạo lại bằng `python3 scripts/make_subset.py`
+    source: "datasets.primevul_test (sha256 82f44306…d885)"
+    lines: 200
+    pairs: 100
+    selection: "ghép cặp theo thứ tự dòng (cặp k = dòng 2k+1 vuln, 2k+2 fixed); loại 4 cặp có idx trùng [223, 224, 327, 328] (dòng 447, 449, 655, 657); random.Random(521).sample(431 cặp còn lại, 100), sắp lại theo thứ tự gốc; giữ nguyên byte từng dòng"
+    seed: 521
+    pair_list: "configs/primevul_subset100_pairs.txt"   # số thứ tự cặp, dòng vuln trong nguồn, idx_vul, idx_fix
+    projects_top: "linux 16, tensorflow 11, vim 10, gpac 5, php-src 5"
+    context: "không có trường context → pipeline dùng context rỗng"
+    sha256: "48e13541f88b5ba6d9d8b41347bcc325c9bd3e5ee22fe93dcf9331384e7df7ce"
   primevul_context:
     path: "upstream/VulAgent/Dataset/PrimeVul_context/primevul_zh_format_complete.json"
     lines: 10895

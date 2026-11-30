@@ -11,8 +11,8 @@ Xếp theo tiêu chí chấm ở [REQUIREMENTS.md](REQUIREMENTS.md); trạng th�
 - [x] Schema, lỗi parse → `unknown`, ca thiếu context được xử lý rõ (có test).
 - [x] Metric kiểm bằng selftest và khớp số công bố khi tính lại từ output của tác giả (Qwen3 SEVEN).
 - [x] RQ1: VulAgent trên SEVEN đủ 166 mẫu, 1 lượt (2026-11-24).
-- [ ] RQ1: baseline CoT cùng model, cùng ID.
-- [ ] RQ1: PrimeVul (toàn bộ hoặc tập con có quy tắc).
+- [x] RQ1: baseline CoT cùng model, cùng ID — SEVEN 166 mẫu và PrimeVul 100 cặp, 1 lượt (2026-11-30, [error_analysis §9](docs/error_analysis.md)).
+- [x] RQ1: PrimeVul tập con 100/435 cặp (seed 521, [danh sách cặp](configs/primevul_subset100_pairs.txt)), 1 lượt, không context; còn 3 mẫu `unknown` ở trần 4096 (2026-11-30, [error_analysis §9](docs/error_analysis.md)).
 - [x] RQ2: bảng so backend (Qwen3 công bố tính lại + Haiku) — `docs/error_analysis.md` §1.
 - [x] RQ3: SEVEN không context, 166 mẫu ([error_analysis §6](docs/error_analysis.md)).
 - [x] RQ3 (a): giữ nguyên phần đầu pipeline, chỉ chạy lại Pruner + Validator với context rỗng ([error_analysis §7](docs/error_analysis.md)).

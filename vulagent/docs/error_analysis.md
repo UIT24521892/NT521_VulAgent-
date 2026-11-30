@@ -162,3 +162,96 @@ So sánh theo mẫu (bỏ mẫu `unknown`; McNemar chính xác):
 **Kết luận RQ3 cho báo cáo.** Nhiễu của riêng Pruner + Validator đổi 14 mẫu theo cả hai chiều. Bỏ context đổi 16 mẫu, gần như cùng một chiều (13/16 sang vulnerable, p ≈ 0,02), và Pruner đánh dấu `contradicted` ít hơn rõ (189–196 có context so với 154–159 không context ở cả hai lượt không context). Vậy với Haiku, context có tác động thật và nhất quán: **nó giúp Pruner bác giả định, làm pipeline bảo thủ hơn** (FPR và recall cùng giảm). Tác động lên VPS thì ngược với bài báo: hai lượt có context cho VPS 25.30 và 22.89, hai lượt không context cho 29.27 và 28.92. Chênh lệch VPS vẫn cùng cỡ với dao động giữa hai lượt có context (2,4 điểm), nên chỉ phát biểu "context không cải thiện VPS với Haiku", không phát biểu "context làm VPS giảm".
 
 Nhánh này cũng xác nhận lại cắt cụt: 41/144 output Pruner dừng vì `max_tokens` (§7: 37/144).
+
+## 9. RQ1 — baseline CoT cùng model và VulAgent trên PrimeVul 100 cặp
+
+Ngày chạy: 2026-11-30. Model `claude-haiku-5-5`, effort `low`, `max_tokens` 4096 (như các lượt SEVEN trước), mỗi cấu hình **một lượt**. Mã `fc236cb`. Baseline CoT (`--mode cot`) gọi model đúng 1 lần mỗi mẫu với prompt `prompts_cot/CoTAgent.txt` (sha256 `e8a0d70f…021cbd`). Prompt này gồm mã hàm đánh số dòng và context, không có nhãn, CWE, CVE hay bản vá. Tập con PrimeVul do `scripts/make_subset.py` tạo: 100 cặp, seed 521, loại 4 cặp idx trùng, sha256 `48e13541…7df7ce`. Danh sách cặp ở `configs/primevul_subset100_pairs.txt`, quy tắc chọn ghi ở `experiment_manifest.yaml` (`datasets.primevul_subset100`). File PrimeVul không có trường `context`, nên cả VulAgent lẫn CoT trên PrimeVul đều chạy **không context**.
+
+```bash
+D="upstream/VulAgent/Quickly reproduce the experiment/seven_test_with_idx_context_cleaned.jsonl"
+P=data/primevul_subset100.jsonl
+python3 scripts/metrics.py --gt "$D" --pred results/raw/seven_claude_haiku_cot/predictions.jsonl --out results/tables/seven_claude_haiku_cot
+python3 scripts/metrics.py --gt $P --pred results/raw/primevul100_claude_haiku/predictions.jsonl --out results/tables/primevul100_claude_haiku
+python3 scripts/metrics.py --gt $P --pred results/raw/primevul100_claude_haiku_cot/predictions.jsonl --out results/tables/primevul100_claude_haiku_cot
+# Qwen3 công bố, lọc đúng 200 idx của tập con (idx trong tập con là duy nhất)
+python3 -c "import json,sys; ids={str(json.loads(l)['idx']) for l in open('$P')}; sys.stdout.writelines(l for l in open('results/raw/replay_primevul_qwen3/predictions.jsonl') if str(json.loads(l)['idx']) in ids)" > /tmp/qwen3_subset100.jsonl
+python3 scripts/metrics.py --gt $P --pred /tmp/qwen3_subset100.jsonl --out results/tables/primevul100_qwen3_published
+```
+
+Cả năm bảng được tính lại lần hai và cho kết quả trùng byte. Số đếm cũng được kiểm bằng một đoạn mã độc lập, ghép cặp theo thứ tự dòng.
+
+### a) SEVEN 166 mẫu: VulAgent và CoT, cùng `claude-haiku-5-5`, cùng 166 ID, có context
+
+| Lượt | Nguồn | ACC | F1 | FPR | P-C | P-R | VPS | TP / FP / FN / TN |
+|---|---|---|---|---|---|---|---|---|
+| VulAgent, Haiku, 1 lượt | `results/tables/seven_claude_haiku.json` | 62.65 | 56.94 | 24.10 | 28.92 | 3.61 | 25.30 | 41 / 20 / 42 / 63 |
+| **CoT, Haiku, 1 lượt** | `results/tables/seven_claude_haiku_cot.json` | **64.46** | **55.64** | **15.66** | **31.33** | **2.41** | **28.92** | 37 / 13 / 46 / 70 |
+| *Tham chiếu:* CoT GPT-4o, bài báo | arXiv v1 Table 1 | 49.4 | 65.5 | 97.5 | 1.20 | 2.40 | −1.20 | — |
+| *Tham chiếu:* CoT GPT-3.5, bài báo | arXiv v1 Table 1 | 51.8 | 66.1 | 95.3 | 1.20 | 0.00 | 1.20 | — |
+| *Tham chiếu:* VulAgent GPT-4o, bài báo | ACL Table 1 | 60.2 | 65.6 | 55.4 | 26.5 | 6.02 | 20.4 | — |
+
+Hai dòng CoT của bài được trích ngày 2026-11-30 từ bảng HTML của `https://arxiv.org/html/2509.11523v1`. [source_audit §7.7](source_audit.md) ghi rằng các dòng baseline Table 1 giống hệt nhau giữa arXiv v1 và ACL 2026, nhưng không chép số. Các dòng này chưa được đối chiếu lại với PDF ACL. Số của bài là trung bình 3 lượt với model khác, nên chỉ dùng làm tham chiếu lịch sử.
+
+Lượt CoT có 0 mẫu `unknown`, và cả 166 lời gọi đều dừng với `end_turn`. So với VulAgent, CoT dự đoán vulnerable ít hơn (50 so với 61 mẫu): precision 74.00 so với 67.21, recall 44.58 so với 49.40. Hai lượt cho cùng phán quyết ở 125/166 mẫu. Ở 41 mẫu khác nhau, 26 mẫu VulAgent đoán vulnerable còn CoT đoán benign, 15 mẫu theo chiều ngược lại. Xét đúng/sai so với nhãn, có 19 mẫu chỉ VulAgent đúng và 22 mẫu chỉ CoT đúng (McNemar chính xác p ≈ 0,76). Theo cặp, 13 cặp là P-C ở cả hai lượt, 11 cặp chỉ là P-C ở VulAgent, 13 cặp chỉ là P-C ở CoT.
+
+**Điều số liệu cho thấy:** trên 83 cặp SEVEN với Haiku, baseline CoT một lời gọi không kém VulAgent ở metric chính. VPS của CoT là 28.92, của VulAgent là 25.30. Chênh lệch 3 cặp P-C nằm trong cỡ dao động giữa hai lượt cùng cấu hình đã đo ở §8 (2,4 điểm VPS), và kiểm định theo mẫu không phân biệt được hai lượt. Vì vậy không phát biểu được rằng VulAgent hơn CoT với Haiku trên SEVEN, cũng không phát biểu được điều ngược lại. Khác với bài báo, CoT ở đây không đoán gần như mọi mẫu là vulnerable (FPR 15.66 so với 95–97 trong bài). Nguyên nhân chưa được kiểm, vì khác cả model lẫn prompt.
+
+### b) PrimeVul 100 cặp (200 mẫu), không context
+
+| Lượt | Nguồn | ACC | F1 | FPR | P-C | P-R | VPS | TP / FP / FN / TN | `unknown` |
+|---|---|---|---|---|---|---|---|---|---|
+| VulAgent, Haiku, 1 lượt | `results/tables/primevul100_claude_haiku.json` | 52.79 | 42.94 | 30.30 | 17.35 | 11.22 | **6.12** | 35 / 30 / 63 / 69 | 3 (98/100 cặp; tính cặp thiếu là sai: 17.00 / 11.00 / 6.00) |
+| CoT, Haiku, 1 lượt | `results/tables/primevul100_claude_haiku_cot.json` | 56.50 | 39.16 | 15.00 | 16.00 | 3.00 | **13.00** | 28 / 15 / 72 / 85 | 0 |
+| VulAgent, Qwen3 tác giả công bố, chấm lại trên cùng 100 cặp | `results/tables/primevul100_qwen3_published.json` | 57.50 | 56.41 | 40.00 | 24.00 | 9.00 | **15.00** | 55 / 40 / 45 / 60 | 0 (đủ 200/200 mẫu) |
+| *Tham chiếu:* Qwen3 công bố, đủ 435 cặp | [source_audit §7.7](source_audit.md) | 57.37 | 57.76 | 43.42 | 25.75 | 11.03 | 14.71 | — | — |
+| *Tham chiếu:* VulAgent GPT-4o, bài báo, 435 cặp | ACL Table 1 | 58.6 | 56.2 | 36.7 | 26.6 | 10.1 | 16.5 | — | — |
+| *Tham chiếu:* CoT GPT-4o, bài báo, 435 cặp | arXiv v1 Table 1 | 51.7 | 28.1 | 30.8 | 9.20 | 6.67 | 2.50 | — | — |
+
+Bản output Qwen3 công bố có đủ cả 200 mẫu của tập con. Idx 267917 (vế fixed của cặp 139) có hai file kết quả mâu thuẫn trong repo gốc: `correct/` ghi không báo lỗi, `false_positives/` ghi có báo lỗi. Bản phát lại lấy file đầu theo thứ tự tên (`correct/`), giống cách `replay_primevul_qwen3` đã làm. Qwen3 trên 100 cặp cho VPS 15.00, gần số trên đủ 435 cặp (14.71), nên tập con không lệch xa toàn tập ở cấu hình này. Đây là một cấu hình duy nhất, chưa phải kiểm chứng tính đại diện.
+
+Trên PrimeVul, VulAgent Haiku có VPS thấp nhất trong ba dòng: P-C chỉ hơn CoT 1 cặp (17 so với 16), nhưng P-R cao hơn 8 cặp (11 so với 3). Theo mẫu, trên 197 mẫu cả hai cùng có phán quyết, VulAgent và CoT trùng 155. Có 17 mẫu chỉ VulAgent đúng và 25 mẫu chỉ CoT đúng (McNemar p ≈ 0,28). So với Qwen3 công bố, VulAgent Haiku có 33 mẫu chỉ nó đúng và 42 mẫu chỉ Qwen3 đúng (p ≈ 0,36). Recall của VulAgent Haiku là 35.71, so với 49.40 trên SEVEN. Trong lượt này, 73/186 output UnifiedPruner dừng vì `max_tokens`, so với 37–41/144 ở các lượt SEVEN (§7, §8). Mục này chưa đọc trace nên không gán nguyên nhân cho chênh lệch.
+
+**Nguyên nhân `unknown` của lượt VulAgent PrimeVul** (đếm từ trace, theo khâu và `stop_reason` của lời gọi cuối):
+
+| Lần chạy | idx (dòng trong tập con) | Khâu | `stop_reason` | Kết quả |
+|---|---|---|---|---|
+| Lượt chính | 194963 (3), 217569 (4) | AnalyzerAgent, output rỗng | `max_tokens` | chạy lại: vẫn `unknown` (BehaviorAnalyzerAgent rỗng, `max_tokens`) |
+| Lượt chính | 210692 (149) | BehaviorAnalyzerAgent, output rỗng | `max_tokens` | chạy lại: vẫn `unknown` (MemoryLayoutAgent rỗng, `max_tokens`) |
+| Lượt chính | 195343 (25) | UnifiedPrunerAgent, output rỗng | `max_tokens` | chạy lại: vulnerable |
+| Lượt chính | 281662 (68), 459400 (170) | FinalValidatorAgent, output không parse được | `max_tokens` | chạy lại: benign, benign |
+| Lượt chính | 212339 (167) | AggregatorAgent, `APIConnectionError` | không có | chạy lại: benign |
+| Lượt chính | 212927 (173), 214339 (179) | MetaAgent, `APIConnectionError` | không có | chạy lại: benign, vulnerable |
+
+Lượt chính có 9/200 mẫu `unknown`: 4 do output rỗng khi chạm `max_tokens`, 2 do output FinalValidator bị cắt ở `max_tokens`, 3 do lỗi kết nối. Mỗi mẫu được chạy lại đúng một lần ở cùng điều kiện, bằng `--ids` vào thư mục gộp. Sau lần chạy lại còn 3 mẫu `unknown`, cả ba đều do output rỗng ở `max_tokens`. Ba hàm này dài 28.188, 28.274 và 34.742 ký tự; trung bình tập con là 5.815 ký tự. Bản ghi gốc của các mẫu lỗi vẫn ở `results/raw/primevul100_claude_haiku_parts/` (`trial`: lượt thử 4 mẫu; `s0`–`s5`: 6 tiến trình song song chia theo dòng). `results/raw/primevul100_claude_haiku/` gồm 191 bản ghi tốt gộp từ các phần, sắp theo dòng, cộng 9 bản ghi chạy lại. Thư mục này đủ 200 dòng không trùng và 200 trace. `run_meta.json` của nó là của lần chạy lại.
+
+**Kết quả phụ: chạy lại 3 mẫu còn `unknown` ở trần 16.000 token (lệch giao thức, có khai báo).** Ba mẫu 194963, 217569, 210692 được chạy thêm một lần duy nhất bằng commit `daa262b`, với `--max-tokens 16000`. `run_meta.json` ghi `"max_tokens": 16000`, từng bản ghi có `provenance.max_tokens = 16000`. Cả 3 mẫu ra phán quyết, 0 mẫu còn `unknown`, và 29/29 lời gọi dừng với `end_turn`. Kết quả: 194963 (vulnerable) đoán benign, 217569 (fixed) đoán vulnerable, nên cặp này thành P-R; 210692 (vulnerable) đoán vulnerable. Bản gộp phụ `results/raw/primevul100_claude_haiku_fallback16k/merged_predictions.jsonl` là bản gộp chính với 3 bản ghi này thay vào, giữ thứ tự dòng. Bản gộp chính không bị sửa.
+
+| Lượt | Nguồn | ACC | F1 | FPR | P-C | P-R | VPS | TP / FP / FN / TN |
+|---|---|---|---|---|---|---|---|---|
+| VulAgent Haiku, 197 mẫu ở 4096 + 3 mẫu ở 16000 | `results/tables/primevul100_claude_haiku_fallback16k.json` | 52.50 | 43.11 | 31.00 | 17.00 | 12.00 | 5.00 | 36 / 31 / 64 / 69 |
+
+Giới hạn của kết quả phụ: với 3 mẫu này, **toàn bộ pipeline** chạy ở trần 16.000, không chỉ lời gọi từng lỗi. Vì vậy chúng khác điều kiện với 197 mẫu còn lại. Bảng chính của PrimeVul vẫn là lượt 4096 ở trên. Không dùng kết quả phụ để so trực tiếp với lượt SEVEN.
+
+### c) Chi phí từng lượt
+
+Token cộng từ trường `cost` của **mọi** dòng `predictions.jsonl`, gồm cả các thư mục phần, lượt thử và bản ghi lỗi gốc, vì `run_meta.json` chỉ phản ánh lần gọi cuối. Số lời gọi đã gồm cả lời gọi lỗi. **Trường `cost` không tính token của lời gọi lỗi**, vì backend ném lỗi trước khi đọc `usage`. Vì vậy tổng token dưới đây thấp hơn số thực trả ở các lượt có lời gọi lỗi. Lượt VulAgent PrimeVul có 10 lời gọi lỗi theo trace: 7 lời gọi dừng ở `max_tokens` với output rỗng (4 ở lượt chính, 3 ở lần chạy lại), mỗi lời gọi đã sinh tới trần 4096 token ra nhưng không được ghi; và 3 lời gọi `APIConnectionError`, không rõ có bị tính phí hay không. Phần thiếu không được ước lượng thành số ở đây.
+
+| Lượt | Thư mục `results/raw/` | Mẫu | Lời gọi | Token vào | Token ra | Lời gọi lỗi | `unknown` trước → sau chạy lại |
+|---|---|---:|---:|---:|---:|---:|---|
+| CoT SEVEN | `seven_claude_haiku_cot` | 166 | 166 | 668.912 | 187.141 | 0 | 0 → 0 |
+| VulAgent PrimeVul, lượt chính | `primevul100_claude_haiku_parts/{trial,s0–s5}` | 200 | 1.856 | 10.401.473 | 2.673.094 | 7 | 9 |
+| VulAgent PrimeVul, chạy lại `unknown` | `primevul100_claude_haiku` (9 bản ghi cuối) | 9 | 69 | 442.250 | 107.524 | 3 | → 3 |
+| CoT PrimeVul | `primevul100_claude_haiku_cot` | 200 | 200 | 805.417 | 285.799 | 0 | 0 → 0 |
+| Kết quả phụ 16.000 token (`daa262b`) | `primevul100_claude_haiku_fallback16k` | 3 | 29 | 549.729 | 94.784 | 0 | 3 → 0 |
+| Qwen3 công bố, chấm lại | `replay_primevul_qwen3` (lọc) | 200 | 0 | 0 | 0 | — | — |
+
+Tổng VulAgent PrimeVul ở 4096, gồm lượt chính và lần chạy lại: 1.925 lời gọi, 10,84M token vào, 2,78M token ra, tức khoảng 9,6 lời gọi/mẫu. Tính trên mỗi mẫu, token vào khoảng 54k, so với khoảng 37k ở lượt SEVEN có context (6,15M cho 166 mẫu). CoT tốn khoảng 1/9 số token vào và 1/10 số token ra của VulAgent trên SEVEN (0,67M/0,19M so với 6,15M/1,86M).
+
+### d) Giới hạn
+
+- **Mỗi cấu hình một lượt.** Backend Anthropic không đặt `temperature`. §8 đã đo được rằng chỉ riêng Pruner + Validator chạy lại cũng làm VPS SEVEN dao động khoảng 2,4 điểm. Chênh lệch giữa VulAgent và CoT ở bảng (a) cùng cỡ đó.
+- **PrimeVul là tập con 100/435 cặp, chạy không context.** Bài nêu 304/435 cặp PrimeVul có context. Theo [source_audit §7.4](source_audit.md), pipeline GPT-4o PrimeVul của repo gốc không dùng context, nhưng điều kiện chạy của từng bảng trong bài chưa xác minh được. Bảng (b) vì vậy không so trực tiếp được với số 435 cặp của bài.
+- **Prompt CoT do nhóm tự viết** theo hướng dẫn source → sink → guard, có yêu cầu trích dòng mã. Prompt này có thể mạnh hơn CoT tối giản của bài, nên số CoT ở đây không đo cùng một baseline với bài.
+- **Khác model với bài** (Haiku so với GPT-4o/GPT-3.5/Qwen3). So sánh với số bài báo chỉ là tham chiếu lịch sử.
+- **Trần 4096 token cắt output với hàm dài.** Ở PrimeVul, việc này để lại 3 mẫu `unknown` sau một lần chạy lại và nhiều output Pruner bị cắt. Kết quả phụ ở trần 16.000 chỉ áp dụng cho 3 mẫu, nên không cho biết toàn bộ lượt sẽ ra sao nếu nâng trần.
+- Chưa đọc trace của CoT và của lượt PrimeVul. Mục này chỉ báo số đếm, không giải thích nguyên nhân các chênh lệch.

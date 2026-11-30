@@ -14,8 +14,8 @@ Nguồn chuẩn: [REQUIREMENTS.md](REQUIREMENTS.md). Phần này thay cho mọi 
 |---|---|---|---|
 | Kiểm chứng số công bố | Tính lại metric từ output tác giả công bố | ✅ Qwen3 SEVEN khớp cả 6 cột; Qwen3 PrimeVul khớp P-C/P-R/VPS; GPT-4o PrimeVul lệch < 0.5 điểm | 0 |
 | RQ1 — VulAgent trên SVEN | Chạy đủ 83 cặp, bảng 6 metric | ✅ 1 lượt (ACC 62.65, F1 56.94, FPR 24.10, P-C 28.92, P-R 3.61, VPS 25.30) — [seven_claude_haiku.json](results/tables/seven_claude_haiku.json) | 2 lượt nữa nếu muốn "3 lượt" như ACL: ~2 × lượt đã chạy |
-| RQ1 — baseline CoT cùng model, cùng ID | Viết `--mode cot` (1 lời gọi/mẫu, cùng context) + chạy SEVEN | ⚠️ mã đã có (`fc236cb`, có test), chưa chạy | rất rẻ: 166 lời gọi |
-| RQ1 — VulAgent trên PrimeVul | Chạy 435 cặp hoặc tập con có quy tắc công khai | ❌ chưa chạy | toàn bộ ≈ 5.2 × lượt SEVEN; tập con 100 cặp ≈ 1.2 × |
+| RQ1 — baseline CoT cùng model, cùng ID | Viết `--mode cot` (1 lời gọi/mẫu, cùng context) + chạy SEVEN | ✅ 1 lượt (2026-11-30): CoT ACC 64.46, F1 55.64, FPR 15.66, P-C 31.33, P-R 2.41, VPS 28.92; chênh với VulAgent (VPS 25.30) nằm trong cỡ nhiễu — [error_analysis §9a](docs/error_analysis.md) | 0 |
+| RQ1 — VulAgent trên PrimeVul | Chạy 435 cặp hoặc tập con có quy tắc công khai | ✅ tập con 100 cặp, 1 lượt, không context (2026-11-30): VulAgent VPS 6.12 (98 cặp, 3 mẫu `unknown`), CoT cùng model VPS 13.00, Qwen3 công bố chấm lại trên cùng cặp VPS 15.00 — [error_analysis §9b](docs/error_analysis.md) | 0 (đã dùng 1.925 lời gọi, 10,84M token vào, 2,78M ra) |
 | RQ2 — nhiều backend | Không chạy lại 3 model của bài; thay bằng: số công bố Qwen3 tính lại + Haiku của nhóm | ✅ bảng ở [error_analysis §1](docs/error_analysis.md) | 0 |
 | RQ3 — có/không context | Chạy SEVEN với `--skip context` | ✅ 1 lượt (VPS 28.92 không context vs 25.30 có context; chưa tách được khỏi biến thiên giữa lượt) — [error_analysis §6](docs/error_analysis.md); ✅ lượt (a) + nhánh đo nhiễu: context làm Pruner bác nhiều hơn (13/16 mẫu đổi cùng chiều, p ≈ 0,02), không cải thiện VPS — [§7–§8](docs/error_analysis.md) | (a) 292 + nhiễu 290 lời gọi |
 | RQ4 — theo CWE | Bảng per-CWE từ lượt SEVEN đã có | ✅ `metrics.py` xuất `per_cwe`; bảng ở [error_analysis §2](docs/error_analysis.md) | 0 |
@@ -55,8 +55,8 @@ Mục này là danh sách việc để chia cho cả nhóm. Mỗi việc có ng�
 |---|---|---|---|---|---|
 | T0 Chia sẻ kết quả thô + chốt thông tin nhóm | người đang giữ máy chạy | `[CHƯA CHỐT]` | không | — | ❌ |
 | T1 Dựng môi trường và kiểm tra tái lập | mỗi thành viên | cả nhóm | không | T0 | ❌ |
-| T2 Baseline CoT (RQ1) | B viết mã, C chạy và chấm | `[CHƯA CHỐT]` | có, ~166 lời gọi | T1 | ⚠️ mã xong (`fc236cb`), chưa chạy API |
-| T3 PrimeVul tập con 100 cặp (RQ1) | C | `[CHƯA CHỐT]` | có, ~1.850 lời gọi | T1 | ⚠️ `make_subset.py` xong (`fc236cb`); chưa commit danh sách cặp, chưa chạy API |
+| T2 Baseline CoT (RQ1) | B viết mã, C chạy và chấm | `[CHƯA CHỐT]` | có, ~166 lời gọi | T1 | ✅ 2026-11-30, bảng ở [error_analysis §9a](docs/error_analysis.md) |
+| T3 PrimeVul tập con 100 cặp (RQ1) | C | `[CHƯA CHỐT]` | có, ~1.850 lời gọi | T1 | ✅ 2026-11-30 (VulAgent + CoT + Qwen3 chấm lại), bảng ở [error_analysis §9b](docs/error_analysis.md); chưa đọc trace |
 | T4 Kịch bản demo + video dự phòng | A | `[CHƯA CHỐT]` | ~10 lời gọi khi quay | T0 | ❌ |
 | T5 Biện luận: ≥ 3 ca + ưu/nhược + threats | A + C | `[CHƯA CHỐT]` | không | T0 | ❌ |
 | T6 Review chéo phân tích RQ3 và pilot v2 | người không viết phần đó | `[CHƯA CHỐT]` | không | T0 | ❌ |
