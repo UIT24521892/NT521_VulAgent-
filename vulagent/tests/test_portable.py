@@ -304,5 +304,42 @@ class RunPipelineEndToEndTest(unittest.TestCase):
                 "data": "data", "replay_dir": "replay", "prompt_dir": "prompts"}[key])).resolve())
 
 
+class RealLockAcrossProcessesTest(unittest.TestCase):
+    """Khóa THẬT của hệ điều hành đang chạy (fcntl trên POSIX, msvcrt trên Windows), giữa hai tiến trình.
+
+    Không giả lập gì: trên job `windows-latest` của CI, đây là test duy nhất đi qua `msvcrt.locking` thật."""
+
+    CHILD = (
+        "import sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import portable\n"
+        "f = open(sys.argv[2], 'a')\n"
+        "try:\n"
+        "    portable.lock_exclusive_nonblocking(f)\n"
+        "    print('LOCKED')\n"
+        "except BlockingIOError:\n"
+        "    print('BLOCKED')\n"
+    )
+
+    def _child(self, lock_path: Path) -> str:
+        out = subprocess.run([sys.executable, "-c", self.CHILD, str(ROOT / "src"), str(lock_path)],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout.strip()
+
+    def test_second_process_blocked_until_unlock(self):
+        with tempfile.TemporaryDirectory() as d:
+            lock_path = Path(d) / ".verification.lock"
+            with lock_path.open("a") as f:
+                portable.lock_exclusive_nonblocking(f)
+                self.assertEqual(self._child(lock_path), "BLOCKED")
+                portable.unlock(f)
+                self.assertEqual(self._child(lock_path), "LOCKED")
+            # tiến trình con đã thoát thì khóa của nó phải được nhả
+            with lock_path.open("a") as f:
+                portable.lock_exclusive_nonblocking(f)
+                portable.unlock(f)
+
+
 if __name__ == "__main__":
     unittest.main()

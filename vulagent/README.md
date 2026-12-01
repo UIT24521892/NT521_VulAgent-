@@ -60,6 +60,24 @@ Các khối bash khác trong repo chuyển theo cùng quy tắc: `python3` → `
 
 **File `.env`:** `Copy-Item .env.example .env`, sửa bằng trình soạn thảo và lưu dạng UTF-8 (Notepad trên Windows 10/11 mặc định UTF-8). Không tạo `.env` bằng `echo ... > .env` trong Windows PowerShell 5.1, vì lệnh đó ghi UTF-16.
 
+### Phiếu kiểm tra trên Windows (không tốn phí, không cần kết quả thô)
+
+Làm lần lượt từ `vulagent/` sau khi clone `upstream` và kích hoạt venv như trên. Mỗi bước có giá trị mong đợi đo trên macOS ngày 2026-12-01; bước nào lệch thì dừng và chép nguyên thông báo lỗi.
+
+| # | Lệnh | Mong đợi |
+|---|---|---|
+| 1 | `python --version` | 3.10 trở lên |
+| 2 | `python -m unittest discover -s tests` | `Ran 87 tests` … `OK` |
+| 3 | `git -C upstream/VulAgent ls-files --eol \| Select-String "w/crlf"` | không in gì |
+| 4 | Lệnh `run_pipeline.py` trong khối "Chạy thử" ở trên, thư mục `--out` chưa tồn tại | `Đã chạy 166 mẫu (replay). Quyết định: {'benign': 73, 'vulnerable': 64, 'unknown': 29}` |
+| 5 | `(Get-FileHash -Algorithm SHA256 results/raw/replay_seven_qwen3/predictions.jsonl).Hash` | `782C0CF33703AC7797BE0EDA57B860012F4A0D6B547DCE8675B1D57AFEA51EE2` (trùng tức là file ghi ra giống macOS từng byte, không có CRLF) |
+| 6 | Lệnh `metrics.py` trong khối "Chạy thử", rồi `git status --short results/tables` | `git status` không in gì (bảng tạo lại trùng bảng đã commit) |
+| 7 | `python scripts/show_trace.py results/raw/replay_seven_qwen3/traces/71_L71.json` | in trace có tiếng Việt, không lỗi mã hóa |
+| 8 | `python scripts/metrics.py --selftest > selftest_out.txt; $LASTEXITCODE` | `0` (kiểm in tiếng Việt khi stdout bị chuyển hướng); xóa `selftest_out.txt` sau đó |
+| 9 | `python scripts/make_subset.py --out results/raw/t1_check/s.jsonl --pairs-out results/raw/t1_check/p.txt` | dòng có `sha256=48e13541f88b5ba6d9d8b41347bcc325c9bd3e5ee22fe93dcf9331384e7df7ce` |
+
+Báo lại: phiên bản Windows, PowerShell, Python, Git; bước nào đạt, bước nào lệch; ghi một dòng vào nhật ký [../ROADMAP.md](../ROADMAP.md). Phần chưa kiểm được bằng phiếu này: lượt gọi API thật và khóa file của lượt kiểm chứng v2 (khóa đã có test hai tiến trình trong bước 2).
+
 ## Kiểm chứng tĩnh v2 trên SEVEN
 
 Giao thức và ngưỡng quyết định đã khóa trong [PLAN.md §0.2](PLAN.md#02-tiêu-chí-4-1đ-cải-tiến-có-đối-chứng). V2 dùng cùng hàm, context và model với lượt Haiku đối chứng. Chế độ này đọc CWE và vị trí của candidate từ đầu ra Aggregator đã lưu. Pruner ghi nhận bằng chứng theo ID và Validator xét toàn bộ danh sách gốc.
