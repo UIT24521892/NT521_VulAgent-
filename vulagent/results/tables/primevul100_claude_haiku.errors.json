@@ -1,0 +1,97 @@
+{
+  "run": "results/raw/primevul100_claude_haiku",
+  "confusion": {
+    "FN": 63,
+    "TP": 35,
+    "TN": 69,
+    "FP": 30
+  },
+  "fn_groups": {
+    "0. Aggregator không giữ candidate nào": [
+      196621,
+      205736,
+      207719,
+      207803,
+      207804,
+      208525,
+      211868
+    ],
+    "1. có candidate nhưng lệch CWE so với nhãn": [
+      195233,
+      195234,
+      195291,
+      195295,
+      195691,
+      195720,
+      196691,
+      197593,
+      197998,
+      198476,
+      199778,
+      199851,
+      200287,
+      200305,
+      200976,
+      201872,
+      201885,
+      202783,
+      206044,
+      206677,
+      207068,
+      207700,
+      208107,
+      208115,
+      208140,
+      208912,
+      210050,
+      210420,
+      212339,
+      212433,
+      212927,
+      214364,
+      215103,
+      215399,
+      215921,
+      216654,
+      216906,
+      216946
+    ],
+    "2. UnifiedPruner xóa issue đúng CWE khỏi danh sách": [
+      202888,
+      210636
+    ],
+    "3. UnifiedPruner đánh dấu contradicted → FinalValidator bác": [
+      195231,
+      198010,
+      202889,
+      208522
+    ],
+    "4. output UnifiedPruner không parse được → FinalValidator bác": [
+      195056,
+      195801,
+      210944,
+      211110,
+      212955,
+      213515
+    ],
+    "5. UnifiedPruner không bác, FinalValidator tự bác": [
+      195389,
+      195965,
+      196698,
+      198736,
+      206815,
+      210527
+    ]
+  },
+  "pruner_output": {
+    "calls": 186,
+    "unparseable": 73,
+    "unparseable_ending_mid_text": 73
+  },
+  "issue_pruner_vs_final": {
+    "Pruner contradicted / Validator no": 115,
+    "Pruner contradicted / Validator yes": 2,
+    "Pruner không bác / Validator no": 123,
+    "Pruner không bác / Validator yes": 37
+  }
+}
