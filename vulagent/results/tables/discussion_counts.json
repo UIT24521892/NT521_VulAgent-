@@ -1,0 +1,2829 @@
+{
+ "seven": {
+  "pairs_vulagent": {
+   "both_benign": 39,
+   "both_vulnerable": 17,
+   "correct": 24,
+   "reversed": 3
+  },
+  "pairs_cot": {
+   "both_benign": 44,
+   "both_vulnerable": 11,
+   "correct": 26,
+   "reversed": 2
+  },
+  "vulagent_vs_cot": {
+   "common": 166,
+   "differ": 41,
+   "va_vuln_cot_benign": [
+    7,
+    9,
+    10,
+    23,
+    26,
+    37,
+    46,
+    49,
+    55,
+    56,
+    60,
+    66,
+    78,
+    90,
+    105,
+    119,
+    129,
+    130,
+    135,
+    140,
+    141,
+    143,
+    145,
+    155,
+    158,
+    160
+   ],
+   "va_benign_cot_vuln": [
+    13,
+    15,
+    16,
+    29,
+    30,
+    43,
+    47,
+    53,
+    54,
+    61,
+    79,
+    113,
+    124,
+    131,
+    162
+   ],
+   "only_vulagent_correct": 19,
+   "only_cot_correct": 22,
+   "mcnemar_p": 0.7552,
+   "sample_seed": 521,
+   "sample_idx": [
+    23,
+    7,
+    60,
+    54,
+    113,
+    43,
+    78,
+    141,
+    162,
+    61
+   ]
+  },
+  "tp_cwe_match": {
+   "vulagent": {
+    "TP": 41,
+    "label_cwe_retained": 30
+   },
+   "cot": {
+    "TP": 37,
+    "label_cwe_retained": 31
+   }
+  },
+  "tokens": {
+   "vulagent": {
+    "llm_calls": 1540,
+    "prompt_tokens": 6146537,
+    "completion_tokens": 1859441
+   },
+   "cot": {
+    "llm_calls": 166,
+    "prompt_tokens": 668912,
+    "completion_tokens": 187141
+   },
+   "ratio_in": 9.19,
+   "ratio_out": 9.94,
+   "ratio_total": 9.35
+  },
+  "pruner_cut": {
+   "pruner_calls": 144,
+   "unparsed_but_not_max_tokens": 40,
+   "cut": {
+    "n": 0,
+    "confusion": {},
+    "pred_vulnerable": 0,
+    "pred_benign": 0,
+    "correct": 0,
+    "acc": null,
+    "target_vuln": 0,
+    "validator_fewer_issues_than_candidates": 0,
+    "candidates_total": 0,
+    "validator_issues_total": 0,
+    "func_chars_median": null,
+    "func_chars_mean": null,
+    "prompt_chars_median": null,
+    "idx": []
+   },
+   "not_cut": {
+    "n": 144,
+    "confusion": {
+     "FP": 20,
+     "TP": 41,
+     "TN": 48,
+     "FN": 35
+    },
+    "pred_vulnerable": 61,
+    "pred_benign": 83,
+    "correct": 89,
+    "acc": 61.81,
+    "target_vuln": 76,
+    "validator_fewer_issues_than_candidates": 31,
+    "candidates_total": 436,
+    "validator_issues_total": 399,
+    "func_chars_median": 1318,
+    "func_chars_mean": 3675,
+    "prompt_chars_median": 10733,
+    "idx": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     21,
+     22,
+     23,
+     25,
+     26,
+     29,
+     30,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     41,
+     43,
+     44,
+     45,
+     46,
+     47,
+     48,
+     49,
+     50,
+     51,
+     52,
+     53,
+     54,
+     55,
+     56,
+     57,
+     59,
+     60,
+     61,
+     62,
+     63,
+     64,
+     65,
+     66,
+     67,
+     68,
+     69,
+     70,
+     71,
+     73,
+     74,
+     75,
+     77,
+     78,
+     79,
+     81,
+     82,
+     83,
+     84,
+     85,
+     86,
+     87,
+     88,
+     89,
+     90,
+     91,
+     92,
+     93,
+     94,
+     97,
+     98,
+     99,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     108,
+     109,
+     110,
+     111,
+     112,
+     113,
+     114,
+     115,
+     116,
+     117,
+     118,
+     119,
+     120,
+     121,
+     123,
+     124,
+     127,
+     128,
+     129,
+     130,
+     131,
+     132,
+     133,
+     134,
+     135,
+     136,
+     137,
+     138,
+     139,
+     140,
+     141,
+     142,
+     143,
+     144,
+     145,
+     146,
+     149,
+     150,
+     151,
+     152,
+     153,
+     154,
+     155,
+     156,
+     157,
+     158,
+     159,
+     160,
+     161,
+     162,
+     163,
+     164,
+     165,
+     166
+    ]
+   }
+  }
+ },
+ "primevul": {
+  "pairs_vulagent": {
+   "correct": 17,
+   "missing": 2,
+   "both_benign": 52,
+   "both_vulnerable": 18,
+   "reversed": 11
+  },
+  "pairs_cot": {
+   "both_benign": 69,
+   "correct": 16,
+   "both_vulnerable": 12,
+   "reversed": 3
+  },
+  "vulagent_vs_cot": {
+   "common": 197,
+   "differ": 42,
+   "va_vuln_cot_benign": [
+    195074,
+    195296,
+    195665,
+    195908,
+    198499,
+    201913,
+    202659,
+    204438,
+    210571,
+    211126,
+    211506,
+    211877,
+    212829,
+    216861,
+    224891,
+    230302,
+    233867,
+    235765,
+    242899,
+    267917,
+    336106,
+    359843,
+    384803,
+    387149,
+    400103,
+    437708,
+    439266,
+    457772,
+    462395,
+    471902,
+    477811,
+    477975
+   ],
+   "va_benign_cot_vuln": [
+    195801,
+    197998,
+    201872,
+    202783,
+    207068,
+    212955,
+    216946,
+    236125,
+    412117,
+    453265
+   ],
+   "only_vulagent_correct": 17,
+   "only_cot_correct": 25,
+   "mcnemar_p": 0.28,
+   "sample_seed": 521,
+   "sample_idx": [
+    198499,
+    195074,
+    216861,
+    211877,
+    242899,
+    204438,
+    230302,
+    439266,
+    477975,
+    216946
+   ]
+  },
+  "tp_cwe_match": {
+   "vulagent": {
+    "TP": 35,
+    "label_cwe_retained": 16
+   },
+   "cot": {
+    "TP": 28,
+    "label_cwe_retained": 9
+   }
+  },
+  "tokens": {
+   "vulagent": {
+    "llm_calls": 1925,
+    "prompt_tokens": 10843723,
+    "completion_tokens": 2780618
+   },
+   "cot": {
+    "llm_calls": 200,
+    "prompt_tokens": 805417,
+    "completion_tokens": 285799
+   },
+   "ratio_in": 13.46,
+   "ratio_out": 9.73,
+   "ratio_total": 12.49
+  },
+  "reversed_pairs": [
+   {
+    "vuln": 195801,
+    "fixed": 233867,
+    "label_cwe": [
+     "CWE-476"
+    ],
+    "cve": "CVE-2016-7132",
+    "vuln_fn_group": "4. output UnifiedPruner không parse được → FinalValidator bác",
+    "vuln_patch_lines": [
+     24,
+     25,
+     28
+    ],
+    "fixed_patch_lines": [
+     25
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-476",
+      "code_line": "33-36, 40, 66-71, 87",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-502",
+      "code_line": "40-49, 62-94",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-401",
+      "code_line": "22-29, 56-59, 62-113, 120-124",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-284",
+      "code_line": "99-104",
+      "near_patch": false
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "max_tokens",
+    "fixed_pruner_stop": "max_tokens",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-476",
+      "lines": [
+       15,
+       20,
+       21,
+       22,
+       33,
+       34,
+       35,
+       36,
+       40,
+       45,
+       46,
+       47,
+       48,
+       49,
+       66,
+       67,
+       68,
+       69,
+       70,
+       71,
+       72,
+       87
+      ],
+      "near_patch_fixed": true
+     }
+    ],
+    "fixed_retained_cwe_eq_label": true,
+    "same_cwe_both_sides": [
+     476
+    ]
+   },
+   {
+    "vuln": 195965,
+    "fixed": 235765,
+    "label_cwe": [
+     "CWE-787"
+    ],
+    "cve": "CVE-2022-29208",
+    "vuln_fn_group": "5. UnifiedPruner không bác, FinalValidator tự bác",
+    "vuln_patch_lines": [
+     92,
+     94,
+     107,
+     109,
+     121,
+     123,
+     137,
+     139,
+     155,
+     157
+    ],
+    "fixed_patch_lines": [
+     92,
+     94,
+     107,
+     109,
+     121,
+     123,
+     137,
+     139,
+     155,
+     157
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-787",
+      "code_line": "65-69",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-125",
+      "code_line": "89-90",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-129",
+      "code_line": "89-98",
+      "near_patch": true
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "end_turn",
+    "fixed_pruner_stop": "end_turn",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-787",
+      "lines": [
+       31,
+       46,
+       49,
+       54,
+       55,
+       61,
+       65,
+       66
+      ],
+      "near_patch_fixed": false
+     },
+     {
+      "cwe": "CWE-130",
+      "lines": [
+       22,
+       31,
+       46
+      ],
+      "near_patch_fixed": false
+     }
+    ],
+    "fixed_retained_cwe_eq_label": true,
+    "same_cwe_both_sides": [
+     787
+    ]
+   },
+   {
+    "vuln": 196698,
+    "fixed": 242899,
+    "label_cwe": [
+     "CWE-125"
+    ],
+    "cve": "CVE-2021-41224",
+    "vuln_fn_group": "5. UnifiedPruner không bác, FinalValidator tự bác",
+    "vuln_patch_lines": [
+     32,
+     33
+    ],
+    "fixed_patch_lines": [
+     33,
+     34,
+     35,
+     36,
+     37,
+     38
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-125",
+      "code_line": "24-27,37-41",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-787",
+      "code_line": "39-47",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-20",
+      "code_line": "19-41,44-47",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-190",
+      "code_line": "39-47",
+      "near_patch": false
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "end_turn",
+    "fixed_pruner_stop": "end_turn",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-125",
+      "lines": [
+       14,
+       20,
+       24,
+       25,
+       26,
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       36,
+       37,
+       38,
+       39,
+       40,
+       41,
+       42,
+       43,
+       44,
+       45,
+       46,
+       47,
+       50
+      ],
+      "near_patch_fixed": true
+     }
+    ],
+    "fixed_retained_cwe_eq_label": true,
+    "same_cwe_both_sides": [
+     125
+    ]
+   },
+   {
+    "vuln": 197998,
+    "fixed": 267917,
+    "label_cwe": [
+     "CWE-703"
+    ],
+    "cve": "CVE-2021-29552",
+    "vuln_fn_group": "1. có candidate nhưng lệch CWE so với nhãn",
+    "vuln_patch_lines": [
+     10,
+     11
+    ],
+    "fixed_patch_lines": [
+     11,
+     12
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-787",
+      "code_line": "57-61",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-190",
+      "code_line": "55-58",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-20",
+      "code_line": "11, 31, 43",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-125",
+      "code_line": "20-26, 61",
+      "near_patch": false
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "max_tokens",
+    "fixed_pruner_stop": "max_tokens",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-617",
+      "lines": [
+       10,
+       11,
+       13,
+       33
+      ],
+      "near_patch_fixed": true
+     }
+    ],
+    "fixed_retained_cwe_eq_label": false,
+    "same_cwe_both_sides": []
+   },
+   {
+    "vuln": 201872,
+    "fixed": 325821,
+    "label_cwe": [
+     "CWE-310"
+    ],
+    "cve": "CVE-2014-3566",
+    "vuln_fn_group": "1. có candidate nhưng lệch CWE so với nhãn",
+    "vuln_patch_lines": [
+     30,
+     31,
+     35,
+     36,
+     37
+    ],
+    "fixed_patch_lines": [
+     31,
+     36,
+     37
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-125",
+      "code_line": "13,17,30,78,92,96,123,125",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-252",
+      "code_line": "109,110,111,112,135,136,137,138",
+      "near_patch": false
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "max_tokens",
+    "fixed_pruner_stop": "end_turn",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-125",
+      "lines": [
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19,
+       20,
+       21,
+       22,
+       23,
+       24,
+       25,
+       26,
+       27,
+       28,
+       29,
+       30,
+       31,
+       32,
+       33,
+       34,
+       35,
+       36,
+       37,
+       38,
+       39,
+       43,
+       44,
+       78
+      ],
+      "near_patch_fixed": true
+     }
+    ],
+    "fixed_retained_cwe_eq_label": false,
+    "same_cwe_both_sides": [
+     125
+    ]
+   },
+   {
+    "vuln": 206677,
+    "fixed": 384803,
+    "label_cwe": [
+     "CWE-703"
+    ],
+    "cve": "CVE-2022-0685",
+    "vuln_fn_group": "1. có candidate nhưng lệch CWE so với nhãn",
+    "vuln_patch_lines": [
+     60
+    ],
+    "fixed_patch_lines": [
+     60
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-787",
+      "code_line": "150,157,158",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-125",
+      "code_line": "148",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-125",
+      "code_line": "65,66,67",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-59",
+      "code_line": "153,154,155,156,157,158,159,160,161,162",
+      "near_patch": false
+     }
+    ],
+    "vuln_any_candidate_near_patch": false,
+    "vuln_pruner_stop": "max_tokens",
+    "fixed_pruner_stop": "max_tokens",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-787",
+      "lines": [
+       32,
+       41,
+       42,
+       43,
+       44,
+       45,
+       46,
+       47,
+       48,
+       49,
+       50,
+       51,
+       52,
+       53,
+       54,
+       55,
+       56,
+       57,
+       58,
+       59,
+       60,
+       61,
+       62,
+       63,
+       64,
+       65,
+       66,
+       67,
+       68,
+       69
+      ],
+      "near_patch_fixed": true
+     }
+    ],
+    "fixed_retained_cwe_eq_label": false,
+    "same_cwe_both_sides": [
+     787
+    ]
+   },
+   {
+    "vuln": 206815,
+    "fixed": 387149,
+    "label_cwe": [
+     "CWE-125"
+    ],
+    "cve": "CVE-2019-11598",
+    "vuln_fn_group": "5. UnifiedPruner không bác, FinalValidator tự bác",
+    "vuln_patch_lines": [
+     26,
+     27,
+     29,
+     30
+    ],
+    "fixed_patch_lines": [
+     26,
+     27,
+     29,
+     30
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-125",
+      "code_line": "26-27,148-149",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-457",
+      "code_line": "26-27,36-37,148-149",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-362",
+      "code_line": "59-65,73-81,91",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-787",
+      "code_line": "82-88",
+      "near_patch": false
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "end_turn",
+    "fixed_pruner_stop": "max_tokens",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-457",
+      "lines": [
+       25,
+       26,
+       34,
+       36,
+       37,
+       51,
+       74,
+       91,
+       110,
+       119,
+       148,
+       149
+      ],
+      "near_patch_fixed": true
+     }
+    ],
+    "fixed_retained_cwe_eq_label": false,
+    "same_cwe_both_sides": [
+     457
+    ]
+   },
+   {
+    "vuln": 212339,
+    "fixed": 457772,
+    "label_cwe": [
+     "CWE-119"
+    ],
+    "cve": "CVE-2018-18820",
+    "vuln_fn_group": "1. có candidate nhưng lệch CWE so với nhãn",
+    "vuln_patch_lines": [
+     4,
+     7,
+     8,
+     11,
+     13,
+     14,
+     16,
+     17,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     31
+    ],
+    "fixed_patch_lines": [
+     4,
+     7,
+     10,
+     11,
+     13,
+     14,
+     15,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     45,
+     49
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-125",
+      "code_line": "11-22",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-476",
+      "code_line": "3-10,17",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-287",
+      "code_line": "11-12",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-190",
+      "code_line": "4",
+      "near_patch": true
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "max_tokens",
+    "fixed_pruner_stop": "end_turn",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-125",
+      "lines": [
+       14,
+       18,
+       19,
+       21
+      ],
+      "near_patch_fixed": true
+     }
+    ],
+    "fixed_retained_cwe_eq_label": false,
+    "same_cwe_both_sides": [
+     125
+    ]
+   },
+   {
+    "vuln": 212955,
+    "fixed": 463476,
+    "label_cwe": [
+     "CWE-476"
+    ],
+    "cve": "CVE-2022-1205",
+    "vuln_fn_group": "4. output UnifiedPruner không parse được → FinalValidator bác",
+    "vuln_patch_lines": [
+     76,
+     77
+    ],
+    "fixed_patch_lines": [
+     77,
+     78,
+     79,
+     80,
+     81
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-416",
+      "code_line": "20,21,22,28,29,30,31,32",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-476",
+      "code_line": "40",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-416",
+      "code_line": "14,76,77,78",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-362",
+      "code_line": "17,19,20,21,22",
+      "near_patch": false
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "max_tokens",
+    "fixed_pruner_stop": "max_tokens",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-416",
+      "lines": [
+       14,
+       22,
+       32,
+       74,
+       76,
+       77,
+       78,
+       79,
+       80,
+       81,
+       82,
+       83
+      ],
+      "near_patch_fixed": true
+     }
+    ],
+    "fixed_retained_cwe_eq_label": false,
+    "same_cwe_both_sides": [
+     416
+    ]
+   },
+   {
+    "vuln": 213515,
+    "fixed": 471902,
+    "label_cwe": [
+     "CWE-787"
+    ],
+    "cve": "CVE-2022-0943",
+    "vuln_fn_group": "4. output UnifiedPruner không parse được → FinalValidator bác",
+    "vuln_patch_lines": [
+     46,
+     47
+    ],
+    "fixed_patch_lines": [
+     47,
+     48,
+     49,
+     50
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-787",
+      "code_line": "133-137",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-190",
+      "code_line": "215",
+      "near_patch": false
+     },
+     {
+      "cwe": "CWE-125",
+      "code_line": "40-45,88",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-125",
+      "code_line": "226-227",
+      "near_patch": false
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "max_tokens",
+    "fixed_pruner_stop": "max_tokens",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-787",
+      "lines": [
+       31,
+       92,
+       137,
+       138,
+       139,
+       140,
+       141
+      ],
+      "near_patch_fixed": false
+     }
+    ],
+    "fixed_retained_cwe_eq_label": true,
+    "same_cwe_both_sides": [
+     787
+    ]
+   },
+   {
+    "vuln": 214364,
+    "fixed": 477975,
+    "label_cwe": [
+     "CWE-119"
+    ],
+    "cve": "CVE-2016-6296",
+    "vuln_fn_group": "1. có candidate nhưng lệch CWE so với nhãn",
+    "vuln_patch_lines": [
+     1,
+     5,
+     6,
+     8,
+     9,
+     12
+    ],
+    "fixed_patch_lines": [
+     1,
+     2,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     15,
+     16,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25
+    ],
+    "vuln_candidates": [
+     {
+      "cwe": "CWE-787",
+      "code_line": "6,8,19,20,22,23",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-190",
+      "code_line": "6,8,9,12",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-401",
+      "code_line": "13,15",
+      "near_patch": true
+     },
+     {
+      "cwe": "CWE-369",
+      "code_line": "9,12",
+      "near_patch": true
+     }
+    ],
+    "vuln_any_candidate_near_patch": true,
+    "vuln_pruner_stop": "max_tokens",
+    "fixed_pruner_stop": "max_tokens",
+    "fixed_retained": [
+     {
+      "cwe": "CWE-787",
+      "lines": [
+       8,
+       13,
+       31,
+       32,
+       33,
+       36
+      ],
+      "near_patch_fixed": true
+     }
+    ],
+    "fixed_retained_cwe_eq_label": false,
+    "same_cwe_both_sides": [
+     787
+    ]
+   }
+  ],
+  "cwe_mismatch": {
+   "group1_idx": [
+    195233,
+    195234,
+    195291,
+    195295,
+    195691,
+    195720,
+    196691,
+    197593,
+    197998,
+    198476,
+    199778,
+    199851,
+    200287,
+    200305,
+    200976,
+    201872,
+    201885,
+    202783,
+    206044,
+    206677,
+    207068,
+    207700,
+    208107,
+    208115,
+    208140,
+    208912,
+    210050,
+    210420,
+    212339,
+    212433,
+    212927,
+    214364,
+    215103,
+    215399,
+    215921,
+    216654,
+    216906,
+    216946
+   ],
+   "sample_seed": 521,
+   "sample_idx": [
+    196691,
+    195233,
+    206677,
+    201885,
+    210050,
+    199851,
+    208107,
+    210420,
+    215103,
+    195295,
+    215399,
+    207068
+   ],
+   "label_cwe_count": [
+    [
+     "['CWE-703']",
+     7
+    ],
+    [
+     "['CWE-416']",
+     6
+    ],
+    [
+     "['CWE-119']",
+     6
+    ],
+    [
+     "['CWE-787']",
+     4
+    ],
+    [
+     "['CWE-617']",
+     2
+    ],
+    [
+     "['CWE-125']",
+     2
+    ],
+    [
+     "['CWE-200']",
+     2
+    ],
+    [
+     "['CWE-908']",
+     1
+    ],
+    [
+     "['CWE-444']",
+     1
+    ],
+    [
+     "['CWE-310']",
+     1
+    ],
+    [
+     "['CWE-672']",
+     1
+    ],
+    [
+     "['CWE-120']",
+     1
+    ],
+    [
+     "['CWE-362']",
+     1
+    ],
+    [
+     "['CWE-835']",
+     1
+    ],
+    [
+     "['CWE-20']",
+     1
+    ],
+    [
+     "['CWE-400']",
+     1
+    ]
+   ],
+   "any_candidate_near_patch_all": 26,
+   "rows": [
+    {
+     "idx": 195233,
+     "label_cwe": [
+      "CWE-787"
+     ],
+     "patch_lines": [
+      6
+     ],
+     "candidates": [
+      [
+       "CWE-20",
+       "8",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": true
+    },
+    {
+     "idx": 195234,
+     "label_cwe": [
+      "CWE-617"
+     ],
+     "patch_lines": [
+      19
+     ],
+     "candidates": [
+      [
+       "CWE-476",
+       "24-29",
+       false
+      ],
+      [
+       "CWE-190",
+       "12,42",
+       false
+      ],
+      [
+       "CWE-754",
+       "19",
+       true
+      ],
+      [
+       "CWE-459",
+       "13-18,30-34",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 195291,
+     "label_cwe": [
+      "CWE-908"
+     ],
+     "patch_lines": [
+      5,
+      6
+     ],
+     "candidates": [
+      [
+       "CWE-617",
+       "46",
+       false
+      ],
+      [
+       "CWE-362",
+       "85,86",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": false
+    },
+    {
+     "idx": 195295,
+     "label_cwe": [
+      "CWE-125"
+     ],
+     "patch_lines": [
+      113
+     ],
+     "candidates": [
+      [
+       "CWE-476",
+       "28,29,30,33,37",
+       false
+      ],
+      [
+       "CWE-476",
+       "37,84,103,106,112,119",
+       true
+      ],
+      [
+       "CWE-787",
+       "86,90,93,106,109,151",
+       false
+      ],
+      [
+       "CWE-755",
+       "28,29,33,173,175,177",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": true
+    },
+    {
+     "idx": 195691,
+     "label_cwe": [
+      "CWE-703"
+     ],
+     "patch_lines": [
+      554,
+      555,
+      556,
+      557
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "52-68,128,173-261,860",
+       false
+      ],
+      [
+       "CWE-787",
+       "93-101,230,652-686,725-789",
+       false
+      ],
+      [
+       "CWE-457",
+       "421-452,540-577",
+       true
+      ],
+      [
+       "CWE-476",
+       "509,1090-1092,1613,1716-1717",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 195720,
+     "label_cwe": [
+      "CWE-703"
+     ],
+     "patch_lines": [
+      40
+     ],
+     "candidates": [
+      [
+       "CWE-476",
+       "4,5,6,11,13,15,16",
+       false
+      ],
+      [
+       "CWE-476",
+       "23,26,32,62,69,70,71",
+       false
+      ],
+      [
+       "CWE-617",
+       "40,68,74",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 196691,
+     "label_cwe": [
+      "CWE-703"
+     ],
+     "patch_lines": [
+      329,
+      330
+     ],
+     "candidates": [
+      [
+       "CWE-401",
+       "194,195,197,198",
+       false
+      ],
+      [
+       "CWE-835",
+       "157,168,169,170,171",
+       false
+      ],
+      [
+       "CWE-190",
+       "218,219,220,221",
+       false
+      ],
+      [
+       "CWE-476",
+       "3,4,76,77,133,134,148,149",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": true
+    },
+    {
+     "idx": 197593,
+     "label_cwe": [
+      "CWE-416"
+     ],
+     "patch_lines": [
+      8,
+      9,
+      11,
+      12
+     ],
+     "candidates": [
+      [
+       "CWE-787",
+       "39-48",
+       false
+      ],
+      [
+       "CWE-476",
+       "16-20",
+       false
+      ],
+      [
+       "CWE-125",
+       "24",
+       false
+      ],
+      [
+       "CWE-787",
+       "32-35",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": false
+    },
+    {
+     "idx": 197998,
+     "label_cwe": [
+      "CWE-703"
+     ],
+     "patch_lines": [
+      10,
+      11
+     ],
+     "candidates": [
+      [
+       "CWE-787",
+       "57-61",
+       false
+      ],
+      [
+       "CWE-190",
+       "55-58",
+       false
+      ],
+      [
+       "CWE-20",
+       "11, 31, 43",
+       true
+      ],
+      [
+       "CWE-125",
+       "20-26, 61",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 198476,
+     "label_cwe": [
+      "CWE-416"
+     ],
+     "patch_lines": [
+      7,
+      21,
+      22,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "candidates": [
+      [
+       "CWE-401",
+       "66,67,68,69",
+       false
+      ],
+      [
+       "CWE-476",
+       "22",
+       true
+      ],
+      [
+       "CWE-476",
+       "18,19",
+       true
+      ],
+      [
+       "CWE-252",
+       "80,81",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 199778,
+     "label_cwe": [
+      "CWE-444"
+     ],
+     "patch_lines": [
+      356,
+      357,
+      360,
+      369,
+      370,
+      371,
+      372,
+      415,
+      436,
+      457,
+      482,
+      502,
+      525,
+      545
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "236,242",
+       false
+      ],
+      [
+       "CWE-617",
+       "945,946,947,948,949,950",
+       false
+      ],
+      [
+       "CWE-471",
+       "306,310",
+       false
+      ],
+      [
+       "CWE-125",
+       "291,292",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": false
+    },
+    {
+     "idx": 199851,
+     "label_cwe": [
+      "CWE-787"
+     ],
+     "patch_lines": [
+      155,
+      156
+     ],
+     "candidates": [
+      [
+       "CWE-401",
+       "130,140,141,142,146",
+       false
+      ],
+      [
+       "CWE-401",
+       "46,190,198,210",
+       false
+      ],
+      [
+       "CWE-476",
+       "46,198,210",
+       false
+      ],
+      [
+       "CWE-369",
+       "60,61,103,104,109,110",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": true
+    },
+    {
+     "idx": 200287,
+     "label_cwe": [
+      "CWE-200"
+     ],
+     "patch_lines": [
+      55,
+      56
+     ],
+     "candidates": [
+      [
+       "CWE-401",
+       "95-97",
+       false
+      ],
+      [
+       "CWE-362",
+       "45-55, 112-117",
+       true
+      ],
+      [
+       "CWE-367",
+       "72-83",
+       false
+      ],
+      [
+       "CWE-252",
+       "116",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 200305,
+     "label_cwe": [
+      "CWE-787"
+     ],
+     "patch_lines": [
+      14
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "13,14",
+       true
+      ],
+      [
+       "CWE-252",
+       "14,16,25,29,31",
+       true
+      ],
+      [
+       "CWE-20",
+       "1,8,10,23",
+       false
+      ],
+      [
+       "CWE-369",
+       "29",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 200976,
+     "label_cwe": [
+      "CWE-787"
+     ],
+     "patch_lines": [
+      33,
+      34,
+      35
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "21-35",
+       true
+      ],
+      [
+       "CWE-190",
+       "24-35",
+       true
+      ],
+      [
+       "CWE-190",
+       "17",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 201872,
+     "label_cwe": [
+      "CWE-310"
+     ],
+     "patch_lines": [
+      30,
+      31,
+      35,
+      36,
+      37
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "13,17,30,78,92,96,123,125",
+       true
+      ],
+      [
+       "CWE-252",
+       "109,110,111,112,135,136,137,138",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 201885,
+     "label_cwe": [
+      "CWE-416"
+     ],
+     "patch_lines": [
+      146,
+      147,
+      148,
+      149
+     ],
+     "candidates": [
+      [
+       "CWE-476",
+       "1407,1408,1409,1410,1411,1412,1413",
+       false
+      ],
+      [
+       "CWE-476",
+       "1285,1292,1293,1294,1295,1301,1309,1311,1312",
+       false
+      ],
+      [
+       "CWE-400",
+       "608,623,641,668,694,819,869,888,905,976,1001,1026",
+       false
+      ],
+      [
+       "CWE-125",
+       "776",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": true
+    },
+    {
+     "idx": 202783,
+     "label_cwe": [
+      "CWE-119"
+     ],
+     "patch_lines": [
+      4,
+      5,
+      11,
+      12
+     ],
+     "candidates": [
+      [
+       "CWE-476",
+       "11,12,13,16",
+       true
+      ],
+      [
+       "CWE-190",
+       "10,11",
+       true
+      ],
+      [
+       "CWE-125",
+       "7,8",
+       true
+      ],
+      [
+       "CWE-667",
+       "6,15",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 206044,
+     "label_cwe": [
+      "CWE-672"
+     ],
+     "patch_lines": [
+      129
+     ],
+     "candidates": [
+      [
+       "CWE-457",
+       "23-25,49-50,65-66,116-118",
+       false
+      ],
+      [
+       "CWE-190",
+       "5-6",
+       false
+      ],
+      [
+       "CWE-190",
+       "85-86,108-109",
+       false
+      ],
+      [
+       "CWE-460",
+       "88-90,111-113,129",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 206677,
+     "label_cwe": [
+      "CWE-703"
+     ],
+     "patch_lines": [
+      60
+     ],
+     "candidates": [
+      [
+       "CWE-787",
+       "150,157,158",
+       false
+      ],
+      [
+       "CWE-125",
+       "148",
+       false
+      ],
+      [
+       "CWE-125",
+       "65,66,67",
+       false
+      ],
+      [
+       "CWE-59",
+       "153,154,155,156,157,158,159,160,161,162",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": true
+    },
+    {
+     "idx": 207068,
+     "label_cwe": [
+      "CWE-120"
+     ],
+     "patch_lines": [
+      12,
+      15,
+      16,
+      17
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "12,14",
+       true
+      ],
+      [
+       "CWE-457",
+       "5,12,14,17,19",
+       true
+      ],
+      [
+       "CWE-787",
+       "14,17",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": true
+    },
+    {
+     "idx": 207700,
+     "label_cwe": [
+      "CWE-362"
+     ],
+     "patch_lines": [
+      1,
+      2
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "3,4,5,6",
+       true
+      ],
+      [
+       "CWE-617",
+       "3,4,5",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 208107,
+     "label_cwe": [
+      "CWE-703"
+     ],
+     "patch_lines": [
+      12,
+      13,
+      14,
+      27,
+      28
+     ],
+     "candidates": [
+      [
+       "CWE-787",
+       "20-24, 20-30",
+       true
+      ],
+      [
+       "CWE-476",
+       "35-39",
+       false
+      ],
+      [
+       "CWE-415",
+       "27-28",
+       true
+      ],
+      [
+       "CWE-665",
+       "26-28",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": true
+    },
+    {
+     "idx": 208115,
+     "label_cwe": [
+      "CWE-703"
+     ],
+     "patch_lines": [
+      81,
+      82,
+      83
+     ],
+     "candidates": [
+      [
+       "CWE-401",
+       "62,63,73-78,87-88",
+       true
+      ],
+      [
+       "CWE-416",
+       "17,87",
+       false
+      ],
+      [
+       "CWE-476",
+       "62,63",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 208140,
+     "label_cwe": [
+      "CWE-200"
+     ],
+     "patch_lines": [
+      292,
+      293
+     ],
+     "candidates": [
+      [
+       "CWE-252",
+       "150,151,156,157,205,206,207,208,209,210,246,247,248,278,279,287,288,295,296,297,298",
+       true
+      ],
+      [
+       "CWE-416",
+       "228,307,308",
+       false
+      ],
+      [
+       "CWE-401",
+       "148,149,150,151,166",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 208912,
+     "label_cwe": [
+      "CWE-416"
+     ],
+     "patch_lines": [
+      32,
+      33,
+      128,
+      129,
+      480,
+      990
+     ],
+     "candidates": [
+      [
+       "CWE-787",
+       "486-492",
+       false
+      ],
+      [
+       "CWE-476",
+       "1002-1009",
+       false
+      ],
+      [
+       "CWE-125",
+       "544-558, 574-579",
+       false
+      ],
+      [
+       "CWE-401",
+       "71-76, 1000-1009",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": false
+    },
+    {
+     "idx": 210050,
+     "label_cwe": [
+      "CWE-125"
+     ],
+     "patch_lines": [
+      8,
+      9
+     ],
+     "candidates": [
+      [
+       "CWE-617",
+       "8",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": true
+    },
+    {
+     "idx": 210420,
+     "label_cwe": [
+      "CWE-119"
+     ],
+     "patch_lines": [
+      1
+     ],
+     "candidates": [
+      [
+       "CWE-787",
+       "9,13,14,17,22",
+       false
+      ],
+      [
+       "CWE-125",
+       "9,13,17",
+       false
+      ],
+      [
+       "CWE-190",
+       "14,15",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": true
+    },
+    {
+     "idx": 212339,
+     "label_cwe": [
+      "CWE-119"
+     ],
+     "patch_lines": [
+      4,
+      7,
+      8,
+      11,
+      13,
+      14,
+      16,
+      17,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      31
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "11-22",
+       true
+      ],
+      [
+       "CWE-476",
+       "3-10,17",
+       true
+      ],
+      [
+       "CWE-287",
+       "11-12",
+       true
+      ],
+      [
+       "CWE-190",
+       "4",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 212433,
+     "label_cwe": [
+      "CWE-416"
+     ],
+     "patch_lines": [
+      441,
+      442
+     ],
+     "candidates": [
+      [
+       "CWE-190",
+       "186-195, 261, 278-279",
+       false
+      ],
+      [
+       "CWE-190",
+       "311-322, 415, 586, 628",
+       false
+      ],
+      [
+       "CWE-665",
+       "141-148",
+       false
+      ],
+      [
+       "CWE-457",
+       "436-472",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 212927,
+     "label_cwe": [
+      "CWE-835"
+     ],
+     "patch_lines": [
+      7
+     ],
+     "candidates": [
+      [
+       "CWE-476",
+       "4,7",
+       true
+      ],
+      [
+       "CWE-20",
+       "1,2,7,9",
+       true
+      ],
+      [
+       "CWE-125",
+       "7,9",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 214364,
+     "label_cwe": [
+      "CWE-119"
+     ],
+     "patch_lines": [
+      1,
+      5,
+      6,
+      8,
+      9,
+      12
+     ],
+     "candidates": [
+      [
+       "CWE-787",
+       "6,8,19,20,22,23",
+       true
+      ],
+      [
+       "CWE-190",
+       "6,8,9,12",
+       true
+      ],
+      [
+       "CWE-401",
+       "13,15",
+       true
+      ],
+      [
+       "CWE-369",
+       "9,12",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 215103,
+     "label_cwe": [
+      "CWE-617"
+     ],
+     "patch_lines": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      60,
+      67,
+      68
+     ],
+     "candidates": [
+      [
+       "CWE-476",
+       "84,121,127,133",
+       false
+      ],
+      [
+       "CWE-369",
+       "113,114,115",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": true
+    },
+    {
+     "idx": 215399,
+     "label_cwe": [
+      "CWE-119"
+     ],
+     "patch_lines": [
+      18,
+      19
+     ],
+     "candidates": [
+      [
+       "CWE-908",
+       "4,9-20",
+       true
+      ],
+      [
+       "CWE-125",
+       "19,20",
+       true
+      ],
+      [
+       "CWE-20",
+       "9,13",
+       false
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": true
+    },
+    {
+     "idx": 215921,
+     "label_cwe": [
+      "CWE-119"
+     ],
+     "patch_lines": [
+      57,
+      58
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "28-46, 69-72",
+       false
+      ],
+      [
+       "CWE-681",
+       "16, 62, 76",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": false
+    },
+    {
+     "idx": 216654,
+     "label_cwe": [
+      "CWE-20"
+     ],
+     "patch_lines": [
+      8,
+      23,
+      24,
+      26,
+      74,
+      79,
+      88
+     ],
+     "candidates": [
+      [
+       "CWE-476",
+       "41,42,44,45",
+       false
+      ],
+      [
+       "CWE-190",
+       "15",
+       false
+      ]
+     ],
+     "any_near_patch": false,
+     "in_sample": false
+    },
+    {
+     "idx": 216906,
+     "label_cwe": [
+      "CWE-400"
+     ],
+     "patch_lines": [
+      3
+     ],
+     "candidates": [
+      [
+       "CWE-476",
+       "3",
+       true
+      ],
+      [
+       "CWE-22",
+       "5",
+       true
+      ],
+      [
+       "CWE-252",
+       "4,5",
+       true
+      ],
+      [
+       "CWE-754",
+       "3",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    },
+    {
+     "idx": 216946,
+     "label_cwe": [
+      "CWE-416"
+     ],
+     "patch_lines": [
+      4
+     ],
+     "candidates": [
+      [
+       "CWE-125",
+       "3,4,5",
+       true
+      ],
+      [
+       "CWE-476",
+       "7,8,9",
+       true
+      ],
+      [
+       "CWE-190",
+       "7",
+       true
+      ]
+     ],
+     "any_near_patch": true,
+     "in_sample": false
+    }
+   ]
+  },
+  "pruner_cut": {
+   "pruner_calls": 186,
+   "unparsed_but_not_max_tokens": 0,
+   "cut": {
+    "n": 73,
+    "confusion": {
+     "FN": 22,
+     "TP": 18,
+     "TN": 17,
+     "FP": 16
+    },
+    "pred_vulnerable": 34,
+    "pred_benign": 39,
+    "correct": 35,
+    "acc": 47.95,
+    "target_vuln": 40,
+    "validator_fewer_issues_than_candidates": 26,
+    "candidates_total": 283,
+    "validator_issues_total": 256,
+    "func_chars_median": 3099,
+    "func_chars_mean": 8268,
+    "prompt_chars_median": 12828,
+    "idx": [
+     195056,
+     195069,
+     195074,
+     195343,
+     195691,
+     195801,
+     195908,
+     196691,
+     197518,
+     197593,
+     197998,
+     198499,
+     198545,
+     198695,
+     198703,
+     200287,
+     201872,
+     201885,
+     202659,
+     204438,
+     204534,
+     206044,
+     206677,
+     208107,
+     208912,
+     210283,
+     210420,
+     210944,
+     211110,
+     211473,
+     211915,
+     212339,
+     212433,
+     212829,
+     212955,
+     213515,
+     214364,
+     215399,
+     217459,
+     217551,
+     221160,
+     222739,
+     224192,
+     224208,
+     224891,
+     231012,
+     233867,
+     234731,
+     261769,
+     267917,
+     267985,
+     275987,
+     281662,
+     326119,
+     336106,
+     343175,
+     359843,
+     384803,
+     387149,
+     400103,
+     405333,
+     412117,
+     432351,
+     437671,
+     439266,
+     446058,
+     459400,
+     463476,
+     471902,
+     477975,
+     497809,
+     521488,
+     522438
+    ]
+   },
+   "not_cut": {
+    "n": 113,
+    "confusion": {
+     "TP": 17,
+     "FN": 34,
+     "TN": 48,
+     "FP": 14
+    },
+    "pred_vulnerable": 31,
+    "pred_benign": 82,
+    "correct": 65,
+    "acc": 57.52,
+    "target_vuln": 51,
+    "validator_fewer_issues_than_candidates": 25,
+    "candidates_total": 321,
+    "validator_issues_total": 277,
+    "func_chars_median": 2245,
+    "func_chars_mean": 4065,
+    "prompt_chars_median": 10349,
+    "idx": [
+     195230,
+     195231,
+     195233,
+     195234,
+     195291,
+     195295,
+     195296,
+     195389,
+     195471,
+     195665,
+     195720,
+     195965,
+     195984,
+     196698,
+     197893,
+     198010,
+     198476,
+     198736,
+     199778,
+     199851,
+     200305,
+     200976,
+     201913,
+     202783,
+     202888,
+     202889,
+     206588,
+     206815,
+     207068,
+     207700,
+     207703,
+     208115,
+     208140,
+     208522,
+     209931,
+     210050,
+     210527,
+     210570,
+     210571,
+     210636,
+     211126,
+     211506,
+     211877,
+     212927,
+     214339,
+     215103,
+     215921,
+     216654,
+     216861,
+     216906,
+     216946,
+     220841,
+     221079,
+     222737,
+     222906,
+     222925,
+     224153,
+     225086,
+     227022,
+     230302,
+     231710,
+     235765,
+     236125,
+     242637,
+     242899,
+     259732,
+     265432,
+     275525,
+     276921,
+     281247,
+     282862,
+     292609,
+     293939,
+     300731,
+     301016,
+     313850,
+     325821,
+     326629,
+     339712,
+     343158,
+     361303,
+     371226,
+     376682,
+     383316,
+     400109,
+     400409,
+     405698,
+     406206,
+     412190,
+     416366,
+     424522,
+     427153,
+     434902,
+     437003,
+     437708,
+     438876,
+     443298,
+     446279,
+     448584,
+     448912,
+     452994,
+     453109,
+     453265,
+     457772,
+     462395,
+     463051,
+     477811,
+     483469,
+     489215,
+     503985,
+     507778,
+     509510,
+     513202
+    ]
+   }
+  }
+ }
+}
