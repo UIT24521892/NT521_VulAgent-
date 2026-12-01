@@ -17,6 +17,9 @@ Khác repo gốc (có chủ đích, phải khai báo khi báo cáo):
   2. Nhãn thật không đi vào module này: `Sample` không có trường target/cwe.
   3. Mỗi lời gọi được ghi trace (agent, hash prompt, output) và đếm chi phí.
 `analyse_cot()` là baseline CoT 1 lời gọi/mẫu (RQ1, PLAN §0.4 T2), prompt ở `prompts_cot/`.
+`analyse_vulagent_oracle()`, `analyse_direct_oracle()`, `analyse_vultrial_oracle()` là ba cách của
+RQ5 (oracle-CWE, `Ablation_study_RQ5/` của repo gốc); CWE thật CHỈ vào qua tham số `oracle_cwe`
+(lấy bằng `oracle_cwe_from_record`), không qua `Sample`. Prompt nạp bằng `src/rq5.py`.
 
 Giữ nguyên để tái hiện (bật bằng `upstream_quirks=True`): repo gốc gọi
 `analyse(code, name, proj, context)` trong khi chữ ký là `(src_code, proj, name, context)`
@@ -27,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import string
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -151,14 +155,23 @@ class _Run:
     tokens_measured: bool = True
     latency_s: float = 0.0
 
-    def call(self, agent: str, prompt: str, *, max_tokens: int | None = None) -> str:
+    def call(self, agent: str, prompt: str, *, max_tokens: int | None = None,
+             system: str | None = None) -> str:
+        """`system=None`: backend dùng system prompt mặc định của nó (mọi chế độ cũ). Chế độ RQ5
+        truyền system prompt của script gốc tương ứng; trace ghi thêm `system_sha256`."""
         self.calls += 1
         self.prompt_chars += len(prompt)
         entry = {"agent": agent, "prompt_sha256": _sha(prompt), "prompt_chars": len(prompt)}
+        if system is not None:
+            entry["system_sha256"] = _sha(system)
         self.trace.append(entry)
+        kwargs = {}
+        if max_tokens is not None:
+            kwargs["max_tokens"] = max_tokens
+        if system is not None:
+            kwargs["system"] = system
         try:
-            res = (self.backend.complete(agent, prompt, max_tokens=max_tokens)
-                   if max_tokens is not None else self.backend.complete(agent, prompt))
+            res = self.backend.complete(agent, prompt, **kwargs)
         except LLMError as e:
             entry["error"] = str(e)
             entry["stop_reason"] = e.stop_reason
@@ -297,43 +310,56 @@ def analyse(sample: Sample, backend: Backend, prompts: PromptStore,
                          .replace("{function_code}", code)
                          .replace("{proj}", proj_slot)
                          .replace("{full_report_text}", report))
-        issues = _issues_of(parse_json(final_raw))
-        if issues is None:
-            raise _Stop(VALIDATOR, "parse_error", "output không có confirmed_issues/reported_issues")
-
-        valid, undecided = [], 0
-        for it in issues:
-            if not isinstance(it, dict):
-                undecided += 1
-                continue
-            verdict = str(it.get("Is it valid?", "")).strip().lower()
-            verdict = verdict if verdict in ("yes", "no") else "undecided"
-            undecided += verdict == "undecided"
-            entry = {"cwe": it.get("cwe"), "verdict": verdict, "code_line": it.get("code_line"),
-                     "trigger_path": it.get("trigger_path"), "reason": it.get("Reason for judgment")}
-            rec["issues"].append(entry)
-            if verdict == "yes":
-                valid.append(entry)
-        rec["stage_counts"]["retained"] = len(valid)
-
-        if valid:
-            rec["decision"] = "vulnerable"
-            rec["cwe_suspected"] = [v["cwe"] for v in valid if v["cwe"]]
-            rec["sink"] = "; ".join(f"{v['cwe']} @ dòng {v['code_line']}" for v in valid if v["code_line"]) or None
-            rec["trigger_path"] = " | ".join(v["trigger_path"] for v in valid if v["trigger_path"]) or None
-            rec["hypothesis_condition"] = rec["trigger_path"]
-            rec["evidence_or_guard"] = " | ".join(v["reason"] for v in valid if v["reason"]) or None
-        elif undecided:
-            raise _Stop(VALIDATOR, "schema_error",
-                        f"{undecided} issue thiếu phán quyết Yes/No và không issue nào được giữ")
-        else:
-            rec["decision"] = "benign"
-            rec["evidence_or_guard"] = " | ".join(i["reason"] for i in rec["issues"] if i["reason"]) or \
-                                       "FinalValidator bác bỏ mọi candidate"
+        _apply_validator(rec, final_raw)
     except _Stop as stop:
         rec["decision"] = "unknown"
         rec["error"] = stop.info
     return _finish(rec, run)
+
+
+def _apply_validator(rec: dict, final_raw: str, warnings: list | None = None) -> None:
+    """Luật quyết định từ output FinalValidator (dùng chung cho `analyse` và VulAgent-oracle).
+
+    Có issue "Is it valid?" = yes → vulnerable; không issue nào yes và có issue thiếu phán quyết
+    → `_Stop` (unknown); còn lại → benign. So khớp yes/no bỏ khoảng trắng, không phân biệt hoa
+    thường (repo gốc so đúng chuỗi "Yes"). `warnings` khác None thì ghi chú mỗi phán quyết mà
+    cách so của repo gốc sẽ hiểu khác (để đếm được các mẫu lệch vì điểm này)."""
+    issues = _issues_of(parse_json(final_raw))
+    if issues is None:
+        raise _Stop(VALIDATOR, "parse_error", "output không có confirmed_issues/reported_issues")
+
+    valid, undecided = [], 0
+    for it in issues:
+        if not isinstance(it, dict):
+            undecided += 1
+            continue
+        raw_verdict = it.get("Is it valid?", "")
+        verdict = str(raw_verdict).strip().lower()
+        verdict = verdict if verdict in ("yes", "no") else "undecided"
+        if warnings is not None and verdict == "yes" and raw_verdict != "Yes":
+            warnings.append(f"FinalValidator ghi {raw_verdict!r}: nhóm hiểu là Yes, repo gốc (== 'Yes') thì không")
+        undecided += verdict == "undecided"
+        entry = {"cwe": it.get("cwe"), "verdict": verdict, "code_line": it.get("code_line"),
+                 "trigger_path": it.get("trigger_path"), "reason": it.get("Reason for judgment")}
+        rec["issues"].append(entry)
+        if verdict == "yes":
+            valid.append(entry)
+    rec["stage_counts"]["retained"] = len(valid)
+
+    if valid:
+        rec["decision"] = "vulnerable"
+        rec["cwe_suspected"] = [v["cwe"] for v in valid if v["cwe"]]
+        rec["sink"] = "; ".join(f"{v['cwe']} @ dòng {v['code_line']}" for v in valid if v["code_line"]) or None
+        rec["trigger_path"] = " | ".join(v["trigger_path"] for v in valid if v["trigger_path"]) or None
+        rec["hypothesis_condition"] = rec["trigger_path"]
+        rec["evidence_or_guard"] = " | ".join(v["reason"] for v in valid if v["reason"]) or None
+    elif undecided:
+        raise _Stop(VALIDATOR, "schema_error",
+                    f"{undecided} issue thiếu phán quyết Yes/No và không issue nào được giữ")
+    else:
+        rec["decision"] = "benign"
+        rec["evidence_or_guard"] = " | ".join(i["reason"] for i in rec["issues"] if i["reason"]) or \
+                                   "FinalValidator bác bỏ mọi candidate"
 
 
 # ───────────────────────── Baseline CoT (RQ1, PLAN §0.4 T2) ─────────────────────────
@@ -412,6 +438,223 @@ def analyse_cot(sample: Sample, backend: Backend, prompts: PromptStore, skip: tu
         if isinstance(cwe, str) and cwe.strip() and cwe.strip().lower() not in ("none", "n/a", "null"):
             rec["cwe_suspected"] = [cwe.strip()]
         rec["hypothesis_condition"] = reason
+    return _finish(rec, run)
+
+
+# ───────────────────────── RQ5: oracle-CWE ─────────────────────────
+# Agent trong trace của hai baseline (tên vai trong vultrial_oracle_full.py / Direct_Evaluation.py).
+DIRECT = "DirectAgent"
+AUTHOR = "CodeAuthor"
+MODERATOR = "Moderator"
+BOARD = "ReviewBoard"
+_VULTRIAL_DECISIONS = ("valid", "invalid", "partially valid")
+# Regex `strip_codeblock` của hai script baseline (khác `_FENCE`: không có `\s*` trước ``` đóng).
+_BASELINE_FENCE = re.compile(r"```(?:json|[a-zA-Z]+)?\s*([\s\S]*?)```", re.I)
+
+
+def oracle_cwe_from_record(rec: dict) -> str:
+    """Kênh RIÊNG, tường minh để lấy CWE oracle cho RQ5 — chỉ gọi khi đã chọn chế độ oracle.
+
+    Lấy đúng trường `cwe` như mã gốc (`rec.get("cwe", ...)`), không đụng `target`. Khác mã gốc:
+    thiếu `cwe` thì báo lỗi thay vì dùng giá trị mặc định ("CWE-000" hay "0")."""
+    cwe = rec.get("cwe")
+    if not isinstance(cwe, str) or not cwe.strip():
+        raise ValueError(f"bản ghi idx={rec.get('idx')} không có trường 'cwe' dạng chuỗi cho chế độ oracle")
+    return cwe
+
+
+def template_fields(template: str) -> list[str]:
+    """Tên các chỗ trống `{tên}` trong chuỗi mẫu kiểu `str.format`."""
+    return [f for _, f, _, _ in string.Formatter().parse(template) if f is not None]
+
+
+def fill_template(template: str, **slots: str) -> str:
+    """Điền chuỗi mẫu một lượt (như f-string gốc): giá trị chứa `{...}` không bị thay tiếp."""
+    if set(template_fields(template)) != set(slots):
+        raise ValueError(f"chỗ trống {sorted(set(template_fields(template)))} khác {sorted(slots)}")
+    return template.format_map(slots)
+
+
+def number_lines_direct(code: str) -> str:
+    """Đánh số dòng như `build_li_prompt` gốc: `"<i+1>: <dòng>"`, không đệm, không bỏ số cũ."""
+    return "\n".join(f"{i + 1}: {l}" for i, l in enumerate(code.splitlines()))
+
+
+def _oracle_step(run: _Run, agent: str, prompt: str, system: str | None) -> str:
+    """Một lời gọi trong chế độ oracle: lỗi LLM hoặc output bị cắt ở max_tokens → `_Stop` (unknown)."""
+    try:
+        text = run.call(agent, prompt, system=system)
+    except LLMError as e:
+        raise _Stop(agent, "llm_error", str(e))
+    stop_reason = run.trace[-1].get("stop_reason")
+    if stop_reason in _TRUNCATED:
+        raise _Stop(agent, "parse_error", f"output bị cắt do max_tokens (stop_reason={stop_reason})")
+    return text
+
+
+def analyse_vulagent_oracle(sample: Sample, oracle_cwe: str, backend: Backend, prompts: PromptStore,
+                            system: str | None = None) -> dict:
+    """VulAgent khi biết sẵn CWE (RQ5), theo `analyse(..., cwe)` của `VulAgent-GPT4O.py`.
+
+    Không gọi MetaAgent/agent phát hiện/Aggregator: gieo sẵn report
+    `{"vulnerability_reported": true, "confirmed_issues": [{"cwe": cwe, "code_line": "", "description": ""}]}`
+    rồi TriggerPlanner → UnifiedPruner → FinalValidator (3 lời gọi). Giống mã gốc: Pruner chỉ thay
+    `{function_code}`, `{report_text}`, `{code_context}`; Validator chỉ thay `{function_code}`,
+    `{full_report_text}` (các chỗ `{proj}`, `{name}`, `{url}`, `{code_context}` còn lại giữ nguyên
+    chữ như mã gốc gửi đi). Phán quyết: có issue "Is it valid?" = Yes → vulnerable.
+
+    Khác mã gốc (có chủ đích): lỗi LLM, output bị cắt ở max_tokens (ở bất kỳ khâu nào), JSON
+    Validator hỏng, hoặc không issue nào Yes mà có issue thiếu phán quyết → `unknown` kèm `error`
+    (mã gốc: sentinel lỗi đi tiếp vào prompt sau, parse hỏng → `{}` → benign); so "Yes" không phân
+    biệt hoa thường như `analyse` (có cảnh báo khi điều này đổi kết quả); issue không phải object
+    → thiếu phán quyết (mã gốc ném AttributeError và bỏ mẫu).
+    """
+    run = _Run(backend)
+    rec = _new_record(sample)
+    code = number_code(sample.code)
+    seed = {"vulnerability_reported": True,
+            "confirmed_issues": [{"cwe": oracle_cwe, "code_line": "", "description": ""}]}
+    rec["candidates"] = [dict(seed["confirmed_issues"][0])]
+    rec["stage_counts"]["candidates"] = 1
+    try:
+        report = _oracle_step(run, PLANNER, prompts.get(PLANNER)
+                              .replace("{function_code}", code)
+                              .replace("{report_text}", json.dumps(seed, ensure_ascii=False)),
+                              system).strip()
+        pruned = _oracle_step(run, PRUNER, prompts.get(PRUNER)
+                              .replace("{function_code}", code)
+                              .replace("{report_text}", report)
+                              .replace("{code_context}", sample.context), system).strip()
+        final_raw = _oracle_step(run, VALIDATOR, prompts.get(VALIDATOR)
+                                 .replace("{function_code}", code)
+                                 .replace("{full_report_text}", pruned), system)
+        _apply_validator(rec, final_raw, warnings=run.warnings)
+    except _Stop as stop:
+        rec["decision"] = "unknown"
+        rec["error"] = stop.info
+    return _finish(rec, run)
+
+
+def analyse_direct_oracle(sample: Sample, oracle_cwe: str, backend: Backend, template: str,
+                          system: str | None = None) -> dict:
+    """Direct khi biết sẵn CWE (RQ5), theo `process_one` của `Direct_Evaluation.py`: 1 lời gọi.
+
+    Prompt = chuỗi mẫu trích từ `build_li_prompt` với `cwe`, `context` (str của dict context) và mã
+    hàm thô đánh số `"<n>: "`. Phán quyết như mã gốc: output có "HAS_VUL" → vulnerable; ngoài ra
+    có "NO_VUL" → benign.
+
+    Khác mã gốc (có chủ đích): lỗi LLM, output bị cắt ở max_tokens, hoặc output không có cả
+    "HAS_VUL" lẫn "NO_VUL" → `unknown` kèm `error` (mã gốc: mọi trường hợp này → 0 = benign).
+    """
+    run = _Run(backend)
+    rec = _new_record(sample)
+    rec["candidates"] = [{"cwe": oracle_cwe}]
+    rec["stage_counts"]["candidates"] = 1
+    prompt = fill_template(template, cwe=oracle_cwe, context=sample.context,
+                           numbered=number_lines_direct(sample.code))
+    try:
+        raw = _oracle_step(run, DIRECT, prompt, system).strip()
+        if "HAS_VUL" in raw:
+            rec["decision"] = "vulnerable"
+            rec["stage_counts"]["retained"] = 1
+        elif "NO_VUL" in raw:
+            rec["decision"] = "benign"
+        else:
+            raise _Stop(DIRECT, "schema_error", "output không có HAS_VUL hay NO_VUL")
+    except _Stop as stop:
+        rec["decision"] = "unknown"
+        rec["error"] = stop.info
+    return _finish(rec, run)
+
+
+def _parse_board(raw: str, warnings: list) -> Any:
+    """Parse output Review Board: trước hết đúng cách `safe_parse` gốc (khối ``` đầu tiên hoặc
+    nguyên văn, rồi json.loads); không được thì thử `parse_json` của nhóm và ghi cảnh báo."""
+    s = (raw or "").strip()
+    m = _BASELINE_FENCE.search(s)
+    try:
+        return json.loads(m.group(1).strip() if m else s)
+    except (json.JSONDecodeError, ValueError):
+        pass
+    obj = parse_json(raw)
+    if obj is not None:
+        warnings.append(f"{BOARD}: safe_parse của repo gốc không đọc được; parse_json của nhóm đọc được")
+    return obj
+
+
+def analyse_vultrial_oracle(sample: Sample, oracle_cwe: str, backend: Backend, templates: dict,
+                            system: str | None = None) -> dict:
+    """VulTrial khi biết sẵn CWE (RQ5), theo `process_one` của `vultrial_oracle_full.py`.
+
+    Security Researcher không gọi LLM: `json.dumps([{"vulnerability": cwe}], indent=2)`. Rồi Code
+    Author → Moderator → Review Board (3 lời gọi), mỗi vai nhận output THÔ của vai trước; mã hàm
+    thô, không đánh số, không context (như mã gốc). Phán quyết như mã gốc: có phần tử của mảng
+    Review Board với `decision` = "valid" → vulnerable ("partially valid" không tính).
+
+    Khác mã gốc (có chủ đích): lỗi LLM hoặc output bị cắt ở bất kỳ vai nào, output Board không
+    parse được, không phải mảng, mảng rỗng, hoặc không phần tử nào "valid" mà có phần tử thiếu
+    `decision` hợp lệ → `unknown` kèm `error` (mã gốc: `safe_parse(...) or []` → 0 = benign; phần tử
+    không phải object hay Board trả object thay vì mảng → ném lỗi và bỏ mẫu). Parse thử `parse_json`
+    của nhóm khi `safe_parse` gốc thất bại (có cảnh báo); so "valid" bỏ khoảng trắng, không phân
+    biệt hoa thường (có cảnh báo khi điều này đổi kết quả).
+    """
+    run = _Run(backend)
+    rec = _new_record(sample)
+    rec["candidates"] = [{"cwe": oracle_cwe}]
+    rec["stage_counts"]["candidates"] = 1
+    code = sample.code
+    researcher_json = json.dumps([{"vulnerability": f"{oracle_cwe}"}], indent=2, ensure_ascii=False)
+    try:
+        author_raw = _oracle_step(run, AUTHOR, fill_template(
+            templates[AUTHOR], code=code, researcher_json=researcher_json), system)
+        moderator_raw = _oracle_step(run, MODERATOR, fill_template(
+            templates[MODERATOR], code=code, researcher_json=researcher_json,
+            author_json=author_raw), system)
+        board_raw = _oracle_step(run, BOARD, fill_template(
+            templates[BOARD], code=code, researcher_json=researcher_json,
+            author_json=author_raw, moderator_json=moderator_raw), system)
+
+        board = _parse_board(board_raw, run.warnings)
+        if board is None:
+            raise _Stop(BOARD, "parse_error", "output Review Board không phải JSON")
+        if not isinstance(board, list):
+            raise _Stop(BOARD, "schema_error", "output Review Board không phải mảng JSON")
+        if not board:
+            raise _Stop(BOARD, "schema_error", "Review Board trả mảng rỗng (không có phán quyết)")
+
+        valid, undecided = [], 0
+        for item in board:
+            if not isinstance(item, dict):
+                undecided += 1
+                continue
+            raw_decision = item.get("decision")
+            decision = str(raw_decision).strip().lower() if isinstance(raw_decision, str) else ""
+            if decision not in _VULTRIAL_DECISIONS:
+                undecided += 1
+                decision = "undecided"
+            elif decision == "valid" and raw_decision != "valid":
+                run.warnings.append(f"{BOARD} ghi {raw_decision!r}: nhóm hiểu là valid, repo gốc (== 'valid') thì không")
+            entry = {"cwe": item.get("vulnerability"),
+                     "verdict": {"valid": "yes", "undecided": "undecided"}.get(decision, "no"),
+                     "decision": decision, "severity": item.get("severity"),
+                     "code_line": None, "trigger_path": None, "reason": item.get("justification")}
+            rec["issues"].append(entry)
+            if decision == "valid":
+                valid.append(entry)
+        rec["stage_counts"]["retained"] = len(valid)
+        if valid:
+            rec["decision"] = "vulnerable"
+            rec["cwe_suspected"] = [str(v["cwe"]) for v in valid if v["cwe"]]
+            rec["evidence_or_guard"] = " | ".join(str(v["reason"]) for v in valid if v["reason"]) or None
+            rec["hypothesis_condition"] = rec["evidence_or_guard"]
+        elif undecided:
+            raise _Stop(BOARD, "schema_error", f"{undecided} phần tử thiếu decision hợp lệ và không có 'valid'")
+        else:
+            rec["decision"] = "benign"
+            rec["evidence_or_guard"] = " | ".join(str(i["reason"]) for i in rec["issues"] if i["reason"]) or None
+    except _Stop as stop:
+        rec["decision"] = "unknown"
+        rec["error"] = stop.info
     return _finish(rec, run)
 
 

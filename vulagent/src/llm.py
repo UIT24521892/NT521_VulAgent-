@@ -7,7 +7,8 @@ Khác `call_llm` của repo gốc ở một điểm cốt lõi (source_audit §7
 thì NÉM `LLMError`, không trả chuỗi "ERROR: LLM call failed" để bước sau hiểu nhầm
 thành "không có lỗ hổng". Pipeline bắt `LLMError` và ghi quyết định `unknown`.
 
-Ba backend:
+Ba backend (mọi `complete` nhận thêm `system`: None = system prompt mặc định của backend; chế độ
+RQ5 truyền system prompt của script gốc tương ứng):
   - ReplayBackend      : phát lại output từng agent đã lưu trong một file `*_full.json`
                          mà repo gốc công bố. 0 đồng, không cần mạng. Kết quả là
                          "phát lại output công bố", KHÔNG phải nhóm chạy model.
@@ -57,7 +58,8 @@ class Backend:
     name = "base"
     model = "n/a"
 
-    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None) -> LLMResult:  # pragma: no cover
+    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None,
+                 system: str | None = None) -> LLMResult:  # pragma: no cover
         raise NotImplementedError
 
 
@@ -91,7 +93,8 @@ class ReplayBackend(Backend):
             return reports[0].get(key)
         return d.get(agent)
 
-    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None) -> LLMResult:
+    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None,
+                 system: str | None = None) -> LLMResult:
         out = self._lookup(agent)
         if not isinstance(out, str):
             raise LLMError(f"fixture không lưu output của {agent}")
@@ -108,9 +111,12 @@ class ScriptedBackend(Backend):
     def __init__(self, script: dict):
         self.script = script
         self.calls: list[tuple[str, str]] = []
+        self.systems: list[str | None] = []   # system prompt từng lời gọi (None = mặc định backend)
 
-    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None) -> LLMResult:
+    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None,
+                 system: str | None = None) -> LLMResult:
         self.calls.append((agent, prompt))
+        self.systems.append(system)
         out = self.script.get(agent)
         if isinstance(out, Exception):
             raise out
@@ -141,10 +147,11 @@ class PrefixReplayBackend(Backend):
         for entry in trace:
             self._queue.setdefault(entry["agent"], []).append(entry)
 
-    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None) -> LLMResult:
+    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None,
+                 system: str | None = None) -> LLMResult:
         if agent in self.live_agents:
-            return (self.live.complete(agent, prompt, max_tokens=max_tokens)
-                    if max_tokens is not None else self.live.complete(agent, prompt))
+            kwargs = {k: v for k, v in (("max_tokens", max_tokens), ("system", system)) if v is not None}
+            return self.live.complete(agent, prompt, **kwargs)
         queue = self._queue.get(agent)
         if not queue:
             raise PrefixMismatch(f"trace không còn lời gọi {agent} để phát lại")
@@ -190,14 +197,15 @@ class OpenAICompatBackend(Backend):
         self.max_retries = max_retries
         self.max_tokens = max_tokens
 
-    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None) -> LLMResult:
+    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None,
+                 system: str | None = None) -> LLMResult:
         last = None
         for attempt in range(self.max_retries + 1):
             t0 = time.time()
             try:
                 resp = self._client.chat.completions.create(
                     model=self.model,
-                    messages=[{"role": "system", "content": self.SYSTEM},
+                    messages=[{"role": "system", "content": self.SYSTEM if system is None else system},
                               {"role": "user", "content": prompt}],
                     temperature=0.0, top_p=1.0, max_tokens=max_tokens or self.max_tokens,
                     extra_body={"enable_thinking": False},
@@ -263,15 +271,20 @@ class AnthropicBackend(Backend):
         self._client = Anthropic(**kwargs)
         self.max_tokens = max_tokens
 
-    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None) -> LLMResult:
+    def complete(self, agent: str, prompt: str, *, max_tokens: int | None = None,
+                 system: str | None = None) -> LLMResult:
         t0 = time.time()
+        kwargs = {}
+        system = self.SYSTEM if system is None else system
+        if system:   # system rỗng (Direct của RQ5 gửi "") → không gửi tham số system
+            kwargs["system"] = system
         try:
             resp = self._client.messages.create(
                 model=self.model,
                 max_tokens=max_tokens or self.max_tokens,
-                system=self.SYSTEM,
                 messages=[{"role": "user", "content": prompt}],
                 output_config={"effort": self.effort},
+                **kwargs,
             )
         except Exception as e:  # SDK tự retry; chỉ giữ tên lớp + thông điệp, không giữ key
             raise LLMError(f"{agent}: {type(e).__name__}: {str(e)[:300]}") from e

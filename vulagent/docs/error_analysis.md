@@ -255,3 +255,67 @@ Tổng VulAgent PrimeVul ở 4096, gồm lượt chính và lần chạy lại: 
 - **Khác model với bài** (Haiku so với GPT-4o/GPT-3.5/Qwen3). So sánh với số bài báo chỉ là tham chiếu lịch sử.
 - **Trần 4096 token cắt output với hàm dài.** Ở PrimeVul, việc này để lại 3 mẫu `unknown` sau một lần chạy lại và nhiều output Pruner bị cắt. Kết quả phụ ở trần 16.000 chỉ áp dụng cho 3 mẫu, nên không cho biết toàn bộ lượt sẽ ra sao nếu nâng trần.
 - Chưa đọc trace của CoT và của lượt PrimeVul. Mục này chỉ báo số đếm, không giải thích nguyên nhân các chênh lệch.
+
+## 10. RQ5 — oracle-CWE trên SVEN
+
+RQ5 của bài (arXiv v1 Table 5 = ACL Table 6, số giống hệt nhau theo [source_audit §7.7b](source_audit.md)) cho model biết sẵn CWE đúng của mẫu rồi so ba cách: Direct (một lời gọi), VulTrial (Researcher dùng CWE đúng, sau đó Author → Moderator → Review Board) và VulAgent. Repo gốc công bố output của cả ba trong `upstream/VulAgent/Ablation_study_RQ5/` (commit `065467c`).
+
+### a) Tính lại từ output tác giả công bố
+
+Ngày: 2026-12-01. Không gọi model, không chạy file `.py` nào của repo gốc. Ground truth là `Ablation_study_RQ5/test_with_idx_context_cleaned.jsonl`, trùng byte với file SEVEN nhóm vẫn dùng (sha256 `89e24ba4…ec563c4`): 166 dòng, idx 1–166, 83 cặp ghép theo hai dòng liền kề.
+
+```bash
+python3 scripts/convert_rq5_published.py
+G=upstream/VulAgent/Ablation_study_RQ5/test_with_idx_context_cleaned.jsonl
+for m in direct vultrial vulagent; do
+  python3 scripts/metrics.py --gt "$G" --pred results/raw/rq5_published_$m/predictions.jsonl --out results/tables/rq5_published_$m
+done
+# cách đọc phụ (xem bảng thứ hai)
+python3 scripts/metrics.py --gt "$G" --pred results/raw/rq5_published_direct/predictions_strict.jsonl --out results/tables/rq5_published_direct_strict
+python3 scripts/metrics.py --gt "$G" --pred results/raw/rq5_published_direct/predictions_lastmarker.jsonl --out results/tables/rq5_published_direct_lastmarker
+python3 scripts/metrics.py --gt "$G" --pred results/raw/rq5_published_vultrial/predictions_run1.jsonl --out results/tables/rq5_published_vultrial_run1
+python3 scripts/metrics.py --gt "$G" --pred results/raw/rq5_published_vulagent/predictions_strict.jsonl --out results/tables/rq5_published_vulagent_strict
+```
+
+`convert_rq5_published.py` còn ghi `results/raw/rq5_published_*/convert_report.json`, liệt kê mọi bất thường kèm idx. Chạy lại cả script chuyển đổi lẫn bảy lệnh `metrics.py` vào thư mục khác cho kết quả trùng byte với lần đầu (10 file `raw/`, 14 file `tables/`). Số đếm TP/FP/FN/TN và P-C/P-R của ba bảng chính được kiểm lại bằng một đoạn mã độc lập: đọc thẳng file của repo gốc, ghép cặp theo thứ tự dòng, ra cùng số với `metrics.py`.
+
+Thứ tự cột: P-C / P-R / VPS / FPR / F1 / ACC (%).
+
+| Cách | Bài báo (arXiv Table 5 = ACL Table 6) | Nhóm tính lại từ output công bố | Mẫu / cặp chấm được | TP / FP / FN / TN | Khớp |
+|---|---|---|---|---|---|
+| Direct | 36.14 / 12.05 / 24.10 / 49.40 / 65.95 / 62.05 | 36.14 / 12.05 / 24.10 / 49.40 / 65.95 / 62.05 | 166 / 83 | 61 / 41 / 22 / 42 | cả 6 số |
+| VulTrial | 25.30 / 7.23 / 18.07 / 39.76 / 58.54 / 59.04 | 25.30 / 7.23 / 18.07 / 39.76 / 58.54 / 59.04 | 166 / 83 | 48 / 33 / 35 / 50 | cả 6 số |
+| VulAgent | 24.10 / 1.20 / **22.98** / 20.48 / 52.94 / 61.45 | 24.10 / 1.20 / **22.89** / 20.48 / 52.94 / 61.45 | 166 / 83 | 36 / 17 / 47 / 66 | 5/6; VPS lệch |
+
+Ba bảng chính: `results/tables/rq5_published_{direct,vultrial,vulagent}.json` (+ `.pairs.csv`). Theo cặp: Direct 30 P-C, 10 P-R; VulTrial 21 P-C, 6 P-R; VulAgent 20 P-C, 1 P-R. Không có cặp nào thiếu dự đoán, nên chế độ `skip` và `count_wrong` cho cùng số. Số TP/FP/FN/TN của cả ba khớp với dòng "Final metrics" cuối file log tác giả (`Direct_Evaluation_results/eval.log`, lượt 2 của `vultrial_oracle_results/eval.log`, `result_vulagent/vulagent.log`).
+
+**Quy tắc đọc phán quyết** (đọc từ mã tác giả, không chạy):
+
+- **Direct** (`Direct_Evaluation.py`, `process_one`): `vuln_flag = 1 if "HAS_VUL" in parsed else 0`, tức là mẫu được tính vulnerable nếu chuỗi `HAS_VUL` xuất hiện **ở bất kỳ đâu** trong trường `parsed` của `<idx>_full.json`. Trường `parsed` bằng `raw` đã `strip()`. Phán quyết tính lại từ 166 file JSON trùng với `results.txt` ở cả 166 mẫu.
+- **VulTrial** (`vultrial_oracle_full.py`, `process_one`): phán quyết là trường `final_pred` của `<idx>_full.json`. Mã gán 1 khi có ít nhất một phần tử `board[*].decision == "valid"`; `"partially valid"` không tính. Áp lại quy tắc này lên trường `board` cho đúng `final_pred` ở 166/166 file. Trường `target` trong file khớp ground truth ở 166/166.
+- **VulAgent** (`VulAgent-GPT4O.py`, `process_one`): phán quyết là trường `final_vulnerability_reported` của `<tên-file>_<idx>_full.json`. Mã gán True khi output FinalValidator parse được và có issue `"Is it valid?" == "Yes"`. Thư mục chứa file (`correct/`, `false_positives/`, `false_negatives/`) nhất quán với cờ và nhãn ở cả 166 file; cờ trùng với `results.txt` ở 166/166 mẫu.
+
+Theo mã công bố, cả ba cách dùng `gpt-4o-2024-11-20`, `temperature` 0. Điều kiện đầu vào không giống nhau: prompt Direct có CWE và context; ba vai VulTrial chỉ nhận mã hàm và JSON CWE của Researcher, không có context; VulAgent ở RQ5 là bản rút gọn 3 lời gọi (TriggerPlannerAgent nhận CWE đúng làm báo cáo đầu vào → UnifiedPrunerAgent có context → FinalValidatorAgent), bỏ các agent phân tích tĩnh và Aggregator.
+
+**Bất thường và chỗ lệch:**
+
+1. **168 file so với 166 mẫu.** Mỗi thư mục `Direct_Evaluation_results/` và `vultrial_oracle_results/` có 166 file `<idx>_full.json` (đủ idx 1–166, không thừa, không thiếu) cộng `eval.log` và `results.txt`. `result_vulagent/` có 102 + 17 + 47 = 166 file JSON, mỗi idx đúng một file, không idx nào nằm ở hai thư mục.
+2. **`vultrial_oracle_results/results.txt` có 332 dòng = hai lượt nối nhau** (script mở file ở mode `"a"`). Mỗi idx xuất hiện đúng hai lần; 69/166 idx có kết luận khác nhau giữa hai lượt. Theo `eval.log`, lượt 1 chạy ngày 2025-08-26 với lô 10 mẫu và cho TP 11 / FP 1 / FN 72 / TN 82; lượt 2 chạy ngày 2025-08-29 với lô 20 mẫu. File JSON bị lượt 2 ghi đè, nên trường `final_pred` trùng lượt 2 ở 166/166 mẫu và trùng lượt 1 ở 97/166. Hàm `read_results` trong `evaluate.py` của tác giả để dòng sau ghi đè dòng trước, cũng ra lượt 2. Không còn JSON của lượt 1 nên không kiểm được vì sao lượt đó gần như không báo lỗi.
+3. **VPS của VulAgent: bài in 22.98, tính ra 22.89** (= (20 − 1)/83). Năm số còn lại khớp. 22.98 có thể là đảo hai chữ số cuối, nhưng điều này chưa xác minh được. [source_audit §7.7](source_audit.md) ghi 22.90, là phép trừ hai số đã làm tròn (24.10 − 1.20); số tính từ số đếm là 22.89.
+4. **Direct: hai mẫu chứa cả `HAS_VUL` lẫn `NO_VUL`**, cả hai là bản fixed và đều bị quy tắc tác giả tính là vulnerable (FP). Idx 44 (CWE-079) kết luận cuối là `**NO_VUL**` kèm giả định; `HAS_VUL` chỉ xuất hiện trong một nhánh điều kiện phía trên. Idx 32 (CWE-078) không đưa phán quyết dứt khoát: "Final Response" nêu cả hai nhánh có điều kiện rồi nói không xác định được. Idx 32 nằm trong cặp (31, 32), một trong 10 cặp P-R của Direct.
+5. **VulAgent: idx 58 (bản fixed, CWE-089) có output FinalValidator không parse được** theo `strip_codeblock`/`safe_parse` của repo gốc. Hàm lấy khối code fence đầu tiên, ở đây là khối gắn nhãn `python` trích lại mã hàm, chứ không phải khối JSON ở cuối, nên `confirmed_issues` rỗng và mẫu thành benign. Khối JSON ở cuối output cũng ghi `"Is it valid?": "No"`, `"vulnerability_reported": false`, nên phán quyết tình cờ trùng. Đây là cùng kiểu "lỗi parse → benign" đã ghi ở [source_audit §7.6](source_audit.md). Không file nào trong ba thư mục chứa chuỗi `ERROR: LLM call failed`; Direct không có output `ERROR`; VulTrial không có `board` rỗng.
+6. **VulTrial: 6 mẫu chỉ có `"partially valid"`** (không có `"valid"`) và bị tính benign theo mã: idx 14, 30, 36, 50, 74 (bản fixed) và 95 (bản vulnerable, thành FN). Đây là quy tắc của tác giả, nhóm giữ nguyên.
+7. **Script công bố không phải đúng bản đã chạy.** Log của cả ba lượt in thông điệp tiếng Trung (vd `▶ 批 1 样本=20`), còn script trong repo in tiếng Anh. `Direct_Evaluation.py` trỏ tới `test.jsonl` và thư mục `D_rusult`, `VulAgent-GPT4O.py` trỏ tới `test.jsonl`, khác tên thư mục và file công bố. Các kiểm tra nhất quán ở trên (JSON ↔ `results.txt` ↔ quy tắc trong mã ↔ nhãn) đều khớp 166/166, nhưng không chứng minh được mã đã chạy giống hệt mã công bố ở các phần khác, chẳng hạn prompt.
+
+**Cách đọc phụ.** Với các mẫu ở mục 4, 2 và 5, nhóm tính thêm một cách đọc khác để xem số thay đổi bao nhiêu. Không cách đọc phụ nào khớp số in trong bài; chỉ cách đọc theo mã tác giả (bảng trên) khớp.
+
+| Cách đọc phụ | Bảng | P-C / P-R / VPS / FPR / F1 / ACC | Mẫu / cặp | TP / FP / FN / TN |
+|---|---|---|---|---|
+| Direct, idx 32 và 44 → `unknown` | `rq5_published_direct_strict.json` | 37.04 / 11.11 / 25.93 / 48.15 / 66.67 / 62.80 | 164 / 81 | 61 / 39 / 22 / 42 |
+| Direct, lấy marker xuất hiện cuối cùng (chỉ đổi idx 44 → benign) | `rq5_published_direct_lastmarker.json` | 37.35 / 12.05 / 25.30 / 48.19 / 66.30 / 62.65 | 166 / 83 | 61 / 40 / 22 / 43 |
+| VulTrial, lượt 1 của `results.txt` | `rq5_published_vultrial_run1.json` | 12.05 / 0.00 / 12.05 / 1.20 / 23.16 / 56.02 | 166 / 83 | 11 / 1 / 72 / 82 |
+| VulAgent, idx 58 → `unknown` | `rq5_published_vulagent_strict.json` | 23.17 / 1.22 / 21.95 / 20.73 / 52.94 / 61.21 | 165 / 82 | 36 / 17 / 47 / 65 |
+
+Với cách đọc `strict`, nếu tính cặp thiếu là sai thì Direct ra 36.14 / 10.84 / 25.30, VulAgent ra 22.89 / 1.20 / 21.69 (P-C / P-R / VPS).
+
+**Điều số liệu cho thấy:** output công bố tái tạo đúng 17/18 số của bảng RQ5, trừ VPS của VulAgent (in 22.98, số đếm cho 22.89), với điều kiện đọc phán quyết đúng theo mã tác giả và lấy lượt 2 của VulTrial. Theo số đếm, VulAgent dự đoán vulnerable ít nhất (53 mẫu, so với 81 của VulTrial và 102 của Direct). Vì vậy VulAgent có FPR thấp nhất (20.48) và P-R chỉ 1 cặp (95, 96), nhưng recall cũng thấp nhất (43.37) và P-C thấp nhất (20 cặp). VPS của VulAgent (22.89) thấp hơn Direct (24.10) đúng 1 cặp tính theo P-C − P-R, và cao hơn VulTrial (18.07) 4 cặp. Theo mẫu, Direct và VulAgent cùng phán quyết ở 97/166 mẫu; 35 mẫu chỉ Direct đúng, 34 mẫu chỉ VulAgent đúng (McNemar chính xác p ≈ 1,0). VulTrial và VulAgent trùng 122/166, với 20 mẫu chỉ VulTrial đúng và 24 mẫu chỉ VulAgent đúng (p ≈ 0,65). Trên số liệu này, khi được cho CWE đúng, VulAgent không vượt Direct ở VPS; nó chỉ khác ở chỗ đổi FP lấy FN. Chênh VPS giữa Direct và VulAgent (1.20 điểm) nhỏ hơn mức VPS của Direct thay đổi khi đọc khác hai mẫu mơ hồ (24.10 → 25.30 hoặc 25.93), nên không xếp hạng được hai cách này bằng VPS. Mỗi cách chỉ có một lượt công bố trên 83 cặp; chênh 1 cặp ≈ 1.2 điểm. Số in trong bài trùng với số đếm của đúng một lượt này; chưa kiểm được bài có lấy trung bình nhiều lượt cho RQ5 hay không.

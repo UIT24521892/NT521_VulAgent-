@@ -10,13 +10,19 @@ Hai chế độ:
   --backend api      gọi model thật, TỐN PHÍ. Bắt buộc --confirm-paid và --limit/--ids;
       key đọc từ vulagent/.env hoặc biến môi trường (xem .env.example).
   --mode cot         baseline CoT 1 lời gọi/mẫu (prompt prompts_cot/CoTAgent.txt), cần --backend api.
+  --mode vulagent-oracle | direct-oracle | vultrial-oracle
+                     RQ5 (oracle-CWE): đưa CWE thật (trường `cwe`) vào prompt, theo các script trong
+                     upstream/VulAgent/Ablation_study_RQ5/. Với --backend replay, --replay-dir trỏ tới
+                     output công bố tương ứng (result_vulagent/, Direct_Evaluation_results/,
+                     vultrial_oracle_results/) để kiểm phần parse/quyết định của nhóm (0 đồng).
 
 Đầu ra trong --out:
   predictions.jsonl  mỗi dòng một bản ghi (không kèm trace) — đưa thẳng vào metrics.py --pred
   traces/<id>.json   bản ghi đầy đủ kèm trace từng agent
   run_meta.json      cấu hình, hash prompt, tổng chi phí, thống kê quyết định
 
-Script KHÔNG đọc nhãn: `Sample.from_record` bỏ target/cwe. Chấm điểm là bước riêng
+Script KHÔNG đọc nhãn: `Sample.from_record` bỏ target/cwe; riêng chế độ oracle đọc thêm `cwe`
+qua `oracle_cwe_from_record` (không bao giờ đọc `target`). Chấm điểm là bước riêng
 (`scripts/metrics.py --gt ... --pred <out>/predictions.jsonl`).
 """
 from __future__ import annotations
@@ -38,8 +44,13 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from llm import (DEFAULT_MAX_TOKENS, AnthropicBackend, LLMError, OpenAICompatBackend,  # noqa: E402
                  PrefixReplayBackend, ReplayBackend)
-from pipeline import (PRUNER, V2_PRUNER_MAX_TOKENS, VALIDATOR, PromptStore, Sample,  # noqa: E402
-                      analyse, analyse_cot, verify_candidates)
+from pipeline import (DIRECT, PRUNER, V2_PRUNER_MAX_TOKENS,  # noqa: E402
+                      VALIDATOR, PromptStore, Sample, analyse,
+                      analyse_cot, analyse_direct_oracle, analyse_vulagent_oracle,
+                      analyse_vultrial_oracle, oracle_cwe_from_record, verify_candidates)
+from rq5 import (DIRECT_ORACLE, ORACLE_MODES, VULAGENT_ORACLE,  # noqa: E402
+                 RQ5SourceError, load_oracle_prompts, make_replay_backend, published_flag,
+                 read_results_txt)
 from schema import validate_prototype_output                   # noqa: E402
 from portable import (lock_exclusive_nonblocking, path_from_meta, posix_str,  # noqa: E402
                       setup_stdio, unlock)
@@ -49,6 +60,9 @@ DEFAULT_PROMPTS = UPSTREAM / "Quickly reproduce the experiment" / "prompt_templa
 VERIFICATION_PROMPTS = ROOT / "prompts_v2"
 COT_PROMPTS = ROOT / "prompts_cot"
 FIXTURE_IDX = re.compile(r"_(\d+)_full\.json$")
+RQ5_DIR = UPSTREAM / "Ablation_study_RQ5"
+# Output công bố của RQ5: Direct/VulTrial đặt tên "<idx>_full.json", VulAgent "<file>_<idx>_full.json".
+RQ5_FIXTURE_IDX = re.compile(r"(?:^|_)(\d+)_full\.json$")
 
 
 def load_env_file(path: Path) -> None:
@@ -78,12 +92,12 @@ def read_records(path: Path):
                 yield n, rec
 
 
-def index_fixtures(root: Path) -> dict[str, list[Path]]:
+def index_fixtures(root: Path, pattern: re.Pattern = FIXTURE_IDX) -> dict[str, list[Path]]:
     idx: dict[str, list[Path]] = {}
     # Sắp theo các thành phần dạng "/" (phân biệt hoa thường): trên POSIX trùng thứ tự sorted(Path)
     # cũ; trên Windows tránh so sánh không phân biệt hoa thường làm đổi fixture được chọn.
     for p in sorted(root.rglob("*_full.json"), key=lambda p: p.as_posix().split("/")):
-        m = FIXTURE_IDX.search(p.name)
+        m = pattern.search(p.name)
         if m:
             idx.setdefault(m.group(1), []).append(p)
     return idx
@@ -123,6 +137,21 @@ def load_verification_baseline(path: Path, data: Path, provider: str, model: str
     return baseline, hashlib.sha256(raw).hexdigest()
 
 
+def modes_in_out_dir(out: Path) -> set[str]:
+    """Chế độ của các lượt đã ghi vào `out`: `provenance.variant` từng dòng dự đoán (không có →
+    "vulagent") và `mode` trong run_meta.json. Dùng để không ghi lẫn lượt oracle với lượt khác."""
+    modes = set()
+    pred = out / "predictions.jsonl"
+    if pred.exists():
+        for line in pred.read_bytes().split(b"\n"):
+            if line.strip():
+                modes.add(json.loads(line).get("provenance", {}).get("variant") or "vulagent")
+    meta = out / "run_meta.json"
+    if meta.exists():
+        modes.add(json.loads(meta.read_text(encoding="utf-8")).get("mode") or "vulagent")
+    return modes
+
+
 def positive_int(text: str) -> int:
     try:
         value = int(text)
@@ -143,9 +172,11 @@ def run_pipeline(stack: ExitStack) -> int:
     ap = argparse.ArgumentParser(description="Chạy pipeline VulAgent của nhóm.")
     ap.add_argument("--data", type=Path, required=True, help="File .jsonl (idx, func, ...)")
     ap.add_argument("--out", type=Path, required=True, help="Thư mục kết quả (vd results/raw/<tên>)")
-    ap.add_argument("--mode", choices=["vulagent", "cot"], default="vulagent",
+    ap.add_argument("--mode", choices=["vulagent", "cot", *ORACLE_MODES], default="vulagent",
                     help="vulagent: pipeline đầy đủ; cot: baseline CoT 1 lời gọi/mẫu "
-                         "(prompt ở prompts_cot/, chỉ dùng với --backend api)")
+                         "(prompt ở prompts_cot/, chỉ dùng với --backend api); "
+                         "vulagent-oracle | direct-oracle | vultrial-oracle: RQ5 oracle-CWE "
+                         "(CWE thật vào prompt; thư mục --out riêng)")
     ap.add_argument("--backend", choices=["replay", "api"], default="replay")
     ap.add_argument("--provider", choices=["dashscope", "anthropic"], default="dashscope",
                     help="Nhà cung cấp cho --backend api: dashscope (Qwen, đúng paper) hoặc "
@@ -183,10 +214,24 @@ def run_pipeline(stack: ExitStack) -> int:
     if args.mode == "cot" and (args.backend != "api" or args.verification_v2_from
                                or args.reuse_prefix_from or "pruner" in args.skip):
         ap.error("--mode cot cần --backend api, không dùng cùng v2, --reuse-prefix-from hay --skip pruner")
-    prompt_dir = (VERIFICATION_PROMPTS if args.verification_v2_from
-                  else args.prompts or (COT_PROMPTS if args.mode == "cot" else DEFAULT_PROMPTS))
-    if not prompt_dir.is_dir():
-        ap.error(f"không thấy thư mục prompt: {prompt_dir}")
+    oracle = None
+    if args.mode in ORACLE_MODES:
+        if (args.verification_v2_from or args.reuse_prefix_from or args.skip
+                or args.no_upstream_quirks):
+            ap.error(f"--mode {args.mode} không dùng cùng v2, --reuse-prefix-from, --skip "
+                     "hay --no-upstream-quirks")
+        if args.prompts and args.mode != VULAGENT_ORACLE:
+            ap.error(f"--mode {args.mode} trích prompt từ script gốc; không nhận --prompts")
+        try:
+            oracle = load_oracle_prompts(args.mode, RQ5_DIR, args.prompts)
+        except RQ5SourceError as e:
+            ap.error(str(e))
+        prompt_dir = oracle.store.root if oracle.store is not None else oracle.source_file
+    else:
+        prompt_dir = (VERIFICATION_PROMPTS if args.verification_v2_from
+                      else args.prompts or (COT_PROMPTS if args.mode == "cot" else DEFAULT_PROMPTS))
+        if not prompt_dir.is_dir():
+            ap.error(f"không thấy thư mục prompt: {prompt_dir}")
 
     wanted = None
     if args.ids:
@@ -199,12 +244,17 @@ def run_pipeline(stack: ExitStack) -> int:
         ap.error("--max-tokens chỉ có nghĩa với --backend api")
 
     fixtures = {}
+    published_results = {}
     if args.backend == "replay":
         if not args.replay_dir or not args.replay_dir.is_dir():
             ap.error("--backend replay cần --replay-dir trỏ tới thư mục *_full.json")
         if args.skip:
             ap.error("--skip vô nghĩa khi phát lại output đã có; chỉ dùng với --backend api")
-        fixtures = index_fixtures(args.replay_dir)
+        if oracle is not None:
+            fixtures = index_fixtures(args.replay_dir, RQ5_FIXTURE_IDX)
+            published_results = read_results_txt(args.replay_dir / "results.txt")
+        else:
+            fixtures = index_fixtures(args.replay_dir)
         api_backend = None
     else:
         if not args.confirm_paid:
@@ -220,7 +270,7 @@ def run_pipeline(stack: ExitStack) -> int:
             print(f"Không khởi tạo được backend API ({args.provider}): {e}", file=sys.stderr)
             return 2
 
-    prompts = PromptStore(prompt_dir)
+    prompts = oracle.store if oracle is not None else PromptStore(prompt_dir)
     verification = None
     baseline = {}
     records = read_records(args.data)
@@ -262,6 +312,27 @@ def run_pipeline(stack: ExitStack) -> int:
             ap.error("lượt gốc phải cùng provider/model với lượt này")
         prefix = {"from": posix_str(args.reuse_prefix_from), "baseline_skip": pmeta.get("skip"),
                   "live_agents": [PRUNER, VALIDATOR]}
+
+    if oracle is not None:
+        records = list(records)
+        no_cwe = []
+        for _, rec in records:
+            if wanted is None or str(rec["idx"]) in wanted:
+                try:
+                    oracle_cwe_from_record(rec)
+                except ValueError:
+                    no_cwe.append(str(rec["idx"]))
+        if no_cwe:
+            ap.error(f"--mode {args.mode} cần trường 'cwe' (chuỗi) ở mọi mẫu; thiếu ở idx {no_cwe[:10]}")
+    try:
+        previous_modes = modes_in_out_dir(args.out)
+    except (OSError, ValueError, AttributeError) as e:
+        if oracle is not None:
+            ap.error(f"không đọc được kết quả cũ trong --out: {e}")
+        previous_modes = set()   # chế độ cũ: giữ hành vi trước đây (không kiểm)
+    if (args.mode in ORACLE_MODES or previous_modes & set(ORACLE_MODES)) and previous_modes - {args.mode}:
+        ap.error(f"thư mục --out đã có kết quả chế độ {sorted(previous_modes)}; lượt --mode {args.mode} "
+                 "phải dùng thư mục --out riêng (không ghi lẫn chế độ oracle với chế độ khác)")
 
     (args.out / "traces").mkdir(parents=True, exist_ok=True)
     pred_path = args.out / "predictions.jsonl"
@@ -316,9 +387,13 @@ def run_pipeline(stack: ExitStack) -> int:
                 if len(paths) > 1:
                     multi_fixture.append(sid)
                 fx = json.loads(paths[0].read_text(encoding="utf-8"))
-                backend = ReplayBackend(fx)
                 provenance["fixture"] = posix_str(paths[0].relative_to(args.replay_dir))
-                provenance["upstream_flag"] = fx.get("final_vulnerability_reported")
+                if oracle is not None:
+                    backend = make_replay_backend(args.mode, fx)
+                    provenance["upstream_flag"] = published_flag(args.mode, fx, published_results, sid)
+                else:
+                    backend = ReplayBackend(fx)
+                    provenance["upstream_flag"] = fx.get("final_vulnerability_reported")
             else:
                 backend = api_backend
                 provenance["model"] = backend.model
@@ -337,6 +412,19 @@ def run_pipeline(stack: ExitStack) -> int:
             elif args.mode == "cot":
                 result = analyse_cot(sample, backend, prompts, skip=tuple(args.skip))
                 provenance["variant"] = "cot"
+            elif oracle is not None:
+                cwe = oracle_cwe_from_record(rec)   # kênh riêng: chỉ trường `cwe`, không `target`
+                if args.mode == VULAGENT_ORACLE:
+                    result = analyse_vulagent_oracle(sample, cwe, backend, oracle.store,
+                                                     system=oracle.system)
+                elif args.mode == DIRECT_ORACLE:
+                    result = analyse_direct_oracle(sample, cwe, backend, oracle.templates[DIRECT],
+                                                   system=oracle.system)
+                else:
+                    result = analyse_vultrial_oracle(sample, cwe, backend, oracle.templates,
+                                                     system=oracle.system)
+                provenance["variant"] = args.mode
+                provenance["oracle_cwe"] = True
             else:
                 result = analyse(sample, backend, prompts,
                                  upstream_quirks=not args.no_upstream_quirks, skip=tuple(args.skip))
@@ -379,8 +467,9 @@ def run_pipeline(stack: ExitStack) -> int:
         "model": api_backend.model if api_backend else "upstream-published-output",
         "max_tokens": api_backend.max_tokens if api_backend else None,
         "upstream_commit": upstream_commit(),
-        "upstream_quirks": not args.no_upstream_quirks, "skip": args.skip,
-        "prompt_sha256": prompts.sha256_all(),
+        "upstream_quirks": None if oracle is not None else not args.no_upstream_quirks,
+        "skip": args.skip,
+        "prompt_sha256": oracle.prompt_sha256() if oracle is not None else prompts.sha256_all(),
         "samples_this_invocation": n_done,
         "decisions": dict(decisions), "errors_by_stage": dict(errors_by_stage),
         "cost_totals": dict(totals),
@@ -393,6 +482,10 @@ def run_pipeline(stack: ExitStack) -> int:
         meta["verification"] = verification
     if prefix is not None:
         meta["prefix_replay"] = prefix
+    if oracle is not None:
+        src = oracle.source_file.resolve()
+        # đường dẫn tương đối theo vulagent/ khi có thể, để run_meta không mang đường dẫn máy cá nhân
+        meta["rq5_oracle"] = oracle.meta(posix_str(src.relative_to(ROOT) if src.is_relative_to(ROOT) else src))
     (args.out / "run_meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False),
                                          encoding="utf-8", newline="\n")
 

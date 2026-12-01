@@ -78,6 +78,24 @@ Làm lần lượt từ `vulagent/` sau khi clone `upstream` và kích hoạt ve
 
 Báo lại: phiên bản Windows, PowerShell, Python, Git; bước nào đạt, bước nào lệch; ghi một dòng vào nhật ký [../ROADMAP.md](../ROADMAP.md). Phần chưa kiểm được bằng phiếu này: lượt gọi API thật và khóa file của lượt kiểm chứng v2 (khóa đã có test hai tiến trình trong bước 2).
 
+## RQ5 — oracle-CWE trên SEVEN (thí nghiệm riêng)
+
+RQ5 cho model biết sẵn CWE đúng (trường `cwe` của bản ghi) rồi so ba cách theo `upstream/VulAgent/Ablation_study_RQ5/`: `vulagent-oracle` (TriggerPlanner → UnifiedPruner → FinalValidator, 3 lời gọi/mẫu), `direct-oracle` (1 lời gọi) và `vultrial-oracle` (Code Author → Moderator → Review Board, 3 lời gọi). Đây là thí nghiệm **oracle**: CWE thật nằm trong prompt, nên không gộp số với RQ1–RQ4. Mỗi chế độ ghi vào một thư mục `--out` riêng; script từ chối ghi lẫn với chế độ khác. Prompt Direct/VulTrial được trích lúc chạy từ script gốc bằng `ast` (kiểm sha256 file nguồn trước), không chép vào repo. Lỗi LLM, output bị cắt hoặc thiếu phán quyết ra `unknown`, không ra benign; các điểm khác mã gốc ghi trong docstring của `src/pipeline.py`.
+
+Phát lại output tác giả công bố (0 đồng) để kiểm phần parse/quyết định: thêm `--replay-dir "$R/Direct_Evaluation_results"` (hoặc `result_vulagent`, `vultrial_oracle_results`) và bỏ các cờ API. Chạy thật **tốn phí** (166 mẫu ≈ 498 / 166 / 498 lời gọi), chỉ chạy sau khi nhóm duyệt số mẫu và token:
+
+```bash
+R=upstream/VulAgent/Ablation_study_RQ5
+python3 scripts/run_pipeline.py --mode vulagent-oracle --data "$R/test_with_idx_context_cleaned.jsonl" \
+    --out results/raw/rq5_claude_haiku_vulagent --backend api --provider anthropic --confirm-paid --limit 166
+python3 scripts/run_pipeline.py --mode direct-oracle --data "$R/test_with_idx_context_cleaned.jsonl" \
+    --out results/raw/rq5_claude_haiku_direct --backend api --provider anthropic --confirm-paid --limit 166
+python3 scripts/run_pipeline.py --mode vultrial-oracle --data "$R/test_with_idx_context_cleaned.jsonl" \
+    --out results/raw/rq5_claude_haiku_vultrial --backend api --provider anthropic --confirm-paid --limit 166
+```
+
+Chấm như các lượt khác: `python3 scripts/metrics.py --gt "$R/test_with_idx_context_cleaned.jsonl" --pred <out>/predictions.jsonl --out results/tables/<tên>`.
+
 ## Kiểm chứng tĩnh v2 trên SEVEN
 
 Giao thức và ngưỡng quyết định đã khóa trong [PLAN.md §0.2](PLAN.md#02-tiêu-chí-4-1đ-cải-tiến-có-đối-chứng). V2 dùng cùng hàm, context và model với lượt Haiku đối chứng. Chế độ này đọc CWE và vị trí của candidate từ đầu ra Aggregator đã lưu. Pruner ghi nhận bằng chứng theo ID và Validator xét toàn bộ danh sách gốc.
