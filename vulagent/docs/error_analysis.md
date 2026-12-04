@@ -319,3 +319,19 @@ Theo mã công bố, cả ba cách dùng `gpt-4o-2024-11-20`, `temperature` 0. �
 Với cách đọc `strict`, nếu tính cặp thiếu là sai thì Direct ra 36.14 / 10.84 / 25.30, VulAgent ra 22.89 / 1.20 / 21.69 (P-C / P-R / VPS).
 
 **Điều số liệu cho thấy:** output công bố tái tạo đúng 17/18 số của bảng RQ5, trừ VPS của VulAgent (in 22.98, số đếm cho 22.89), với điều kiện đọc phán quyết đúng theo mã tác giả và lấy lượt 2 của VulTrial. Theo số đếm, VulAgent dự đoán vulnerable ít nhất (53 mẫu, so với 81 của VulTrial và 102 của Direct). Vì vậy VulAgent có FPR thấp nhất (20.48) và P-R chỉ 1 cặp (95, 96), nhưng recall cũng thấp nhất (43.37) và P-C thấp nhất (20 cặp). VPS của VulAgent (22.89) thấp hơn Direct (24.10) đúng 1 cặp tính theo P-C − P-R, và cao hơn VulTrial (18.07) 4 cặp. Theo mẫu, Direct và VulAgent cùng phán quyết ở 97/166 mẫu; 35 mẫu chỉ Direct đúng, 34 mẫu chỉ VulAgent đúng (McNemar chính xác p ≈ 1,0). VulTrial và VulAgent trùng 122/166, với 20 mẫu chỉ VulTrial đúng và 24 mẫu chỉ VulAgent đúng (p ≈ 0,65). Trên số liệu này, khi được cho CWE đúng, VulAgent không vượt Direct ở VPS; nó chỉ khác ở chỗ đổi FP lấy FN. Chênh VPS giữa Direct và VulAgent (1.20 điểm) nhỏ hơn mức VPS của Direct thay đổi khi đọc khác hai mẫu mơ hồ (24.10 → 25.30 hoặc 25.93), nên không xếp hạng được hai cách này bằng VPS. Mỗi cách chỉ có một lượt công bố trên 83 cặp; chênh 1 cặp ≈ 1.2 điểm. Số in trong bài trùng với số đếm của đúng một lượt này; chưa kiểm được bài có lấy trung bình nhiều lượt cho RQ5 hay không.
+
+### b) Chạy lại bằng Claude Haiku (đang làm dở)
+
+Ngày chạy: 2026-12-01, `claude-haiku-5-5`, trần 4096 token, mã của commit RQ5 (`--mode {direct,vultrial,vulagent}-oracle`, lệnh ở [README](../README.md#rq5--oracle-cwe-trên-seven-thí-nghiệm-riêng)), mỗi chế độ 1 lượt. Chấm bằng `metrics.py` như mục a. Ngày 2026-12-04, chạy lại `metrics.py` từ `results/raw/` vào thư mục tạm thì ra hai bảng trùng byte với bảng đã lưu.
+
+| Cách | P-C / P-R / VPS / FPR / F1 / ACC | Mẫu / cặp | TP / FP / FN / TN | Bảng |
+|---|---|---|---|---|
+| Direct (Haiku) | 44.58 / 3.61 / 40.96 / 18.07 / 66.67 / 70.48 | 166 / 83 | 49 / 15 / 34 / 68 | `rq5_claude_haiku_direct.json` |
+| VulTrial (Haiku) | 34.94 / 0.00 / 34.94 / 4.82 / 55.00 / 67.47 | 166 / 83 | 33 / 4 / 50 / 79 | `rq5_claude_haiku_vultrial.json` |
+| VulAgent (Haiku) | chưa có bảng: mới có 151/166 dự đoán (1 `unknown`) | — | — | — |
+
+Ghi chú:
+
+- VulTrial: lượt đầu có idx 161 ra `unknown` (lưu ở `predictions_pass1.jsonl`, `traces_pass1/`). Chạy lại riêng idx 161 một lần (`--ids 161`) thì ra vulnerable. Bảng dùng kết quả sau khi chạy lại. Ngoài mẫu này, 165 mẫu còn lại không đổi.
+- `run_meta.json` chỉ ghi chi phí của lần gọi script cuối cùng: Direct 164 lời gọi, 0,60M token vào và 0,19M token ra; VulTrial 3 lời gọi (lần chạy lại idx 161). Tổng chi phí của cả lượt **chưa được ghi lại**.
+- Chưa so được ba chế độ với nhau khi VulAgent-oracle còn thiếu 15 mẫu. Mỗi chế độ mới có 1 lượt và backend không đặt `temperature`, nên chênh lệch giữa Direct và VulTrial chưa đủ để kết luận.
