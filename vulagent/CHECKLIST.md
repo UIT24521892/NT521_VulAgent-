@@ -18,8 +18,8 @@ Xếp theo tiêu chí chấm ở [REQUIREMENTS.md](REQUIREMENTS.md); trạng th�
 - [x] RQ3 (a): giữ nguyên phần đầu pipeline, chỉ chạy lại Pruner + Validator với context rỗng ([error_analysis §7](docs/error_analysis.md)).
 - [x] RQ3 đo nhiễu: nhánh có context cũng chỉ chạy lại Pruner + Validator ([error_analysis §8](docs/error_analysis.md)).
 - [x] RQ4: bảng per-CWE — `docs/error_analysis.md` §2.
-- [ ] RQ5 và ablation ACL: ghi rõ làm hay không và vì sao. RQ5 đã tính lại số công bố (17/18 số khớp) và chạy Haiku Direct + VulTrial đủ 166 mẫu; VulAgent-oracle mới có 151/166 ([error_analysis §10](docs/error_analysis.md)). Ablation ACL chưa ghi.
-- [ ] Kịch bản demo + video dự phòng + một ca candidate bị guard chặn.
+- [x] RQ5 và ablation ACL: ghi rõ làm hay không và vì sao. RQ5: tính lại số công bố (17/18 số khớp) và chạy Haiku đủ ba chế độ, 166/166 mẫu mỗi chế độ (VPS Direct 40,96 / VulAgent-oracle 38,55 / VulTrial 34,94; [error_analysis §10](docs/error_analysis.md), Fable duyệt 2026-12-04). Ablation ACL Table 2: không chạy, lý do ở [report §5.6](docs/report.md).
+- [ ] Kịch bản demo + video dự phòng + một ca candidate bị guard chặn. Đã có [docs/demo_script.md](docs/demo_script.md) (chạy thử trực tiếp 71/72 một lần ngày 2026-12-04, Fable duyệt); còn diễn tập hai lần liên tiếp và quay video.
 - [x] Error analysis ≥ 3 ca (TP, FP bị loại, FN) + ưu/nhược + threats to validity: [discussion.md](docs/discussion.md) (T5, thành viên, PR #1, 2026-12-01).
 - [ ] Báo cáo nêu phần nhóm tự hiện thực, phần dùng lại, mọi khác biệt với bài (model, số lượt, tập mẫu).
 

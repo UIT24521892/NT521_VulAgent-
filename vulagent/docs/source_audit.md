@@ -87,7 +87,7 @@ Rào cản khác:
 | 15 agent theo pipeline | — | `[CHƯA tải]` | `prompt_template/*.txt` (15 file) | Khớp số lượng | Trung bình |
 | Phân tích vuln/fixed độc lập, không rò nhãn vào prompt | — | `[CHƯA tải]` | `VulAgent-Qwen.py` `analyse()`+`process_one()` | **Xác nhận ở tầng điều phối** (C0.1): `target` không truyền vào `analyse`; còn rủi ro nhãn nằm trong trường `context` | Trung bình (mã rõ; context chưa mở hết) |
 | Lỗi LLM KHÔNG bị quy thành benign | — | `[CHƯA tải]` | `call_llm`→`analyse`→`process_one` | **BÁC BỎ (C0.1): lỗi LLM → benign âm thầm** — xem mục 7 | Cao (đọc mã) |
-| Metric P-C/P-R/VPS định nghĩa ACL | v1: câu chữ khác (bỏ) | Sec 4.2 | `evaluate.py` (chỉ both_correct/both_wrong, không VPS); `scripts/metrics.py` của nhóm | **Đã chốt (§7.5):** P-R = nhãn đảo, VPS = P-C − P-R | Cao |
+| Metric P-C/P-R/VPS định nghĩa ACL | v1: câu chữ khác (bỏ) | Sec 4.3 | `evaluate.py` (chỉ both_correct/both_wrong, không VPS); `scripts/metrics.py` của nhóm | **Đã chốt (§7.5):** P-R = nhãn đảo, VPS = P-C − P-R | Cao |
 
 ## 6. Việc tiếp theo của Giai đoạn A (chưa làm)
 
@@ -159,7 +159,7 @@ Nguồn: `https://arxiv.org/html/2509.11523v1` (đọc verbatim phần đầu; s
 
 #### ✅ ĐÃ CHỐT ĐỊNH NGHĨA P-R (2026-11-09) — đọc bản **ACL PDF (primary)** qua `markitdown`
 
-Tải `https://aclanthology.org/2026.findings-acl.928.pdf`, convert bằng Microsoft **markitdown 0.1.9** sang markdown, đọc mục định nghĩa metric (Sec 4.2 "Evaluation Metrics"). **Verbatim** (đã gỡ ngắt dòng):
+Tải `https://aclanthology.org/2026.findings-acl.928.pdf`, convert bằng Microsoft **markitdown 0.1.9** sang markdown, đọc mục định nghĩa metric (Sec 4.3 "Performance Metrics"; sửa 2026-12-04, trước ghi nhầm 4.2 — 4.2 là "Experimental Details"). **Verbatim** (đã gỡ ngắt dòng):
 
 - **P-C** = "the percentage of function pairs where both functions are correctly classified (**vulnerable as vulnerable, fixed as benign**)."
 - **P-R** = "the percentage of pairs where the two labels are predicted **inversely** (**vulnerable predicted as benign while the fixed version is predicted as vulnerable**)."
@@ -273,7 +273,7 @@ Các dòng baseline của Table 1 (UniXcoder, GPT-3.5 CoT/GPTLens/VulTrial, GPT-
 **Điểm tồn tại ở CẢ hai bản (không phải ACL sửa được hết):**
 - Table 1, các dòng baseline: cột VPS không bằng P-C − P-R (vd GPT-4o VulTrial PrimeVul 18.6 − 11.4 = 7.2 nhưng in 7.13; GPT-3.5 VulTrial cùng P-C/P-R lại in 1.38; GPT-3.5 GPTLens 10.1 − 6.44 = 3.66 nhưng in −0.91). Dòng VulAgent thì khớp. Không rõ nguyên nhân; khi trích baseline phải ghi "số in trong bài".
 - RQ5: 24.10 − 1.20 = 22.90 nhưng in 22.98.
-- FPR Qwen3 PrimeVul: bài in 40.15, tính từ output công bố ra 43.42 (P-C/P-R/VPS/F1/ACC thì khớp). Chưa giải thích được.
+- FPR Qwen3 PrimeVul: bài in 40.15, tính từ output công bố ra 43.42 (P-C/P-R/VPS khớp tuyệt đối; F1 57.76 so với 57.70 và ACC 57.37 so với 57.36 lệch nhỏ). Chưa giải thích được.
 
 **Kết luận dùng cho slide/báo cáo.** Hai bản cùng tác giả, cùng phương pháp, cùng bộ số chính (Table 1 dòng VulAgent, RQ2, RQ3, RQ5 trùng nhau, ACL chỉ làm tròn). ACL là bản đã bình duyệt, sửa câu định nghĩa P-R cho đúng với cách tính thực tế, thống nhất tên split, nêu số lượt chạy, thêm ablation thành phần + Semgrep + phụ lục, và là bản duy nhất dẫn URL repo. Vì vậy lấy ACL làm mốc không làm đổi mục tiêu tái hiện của bản arXiv; phần chỉ có ở ACL (ablation Table 2) là thí nghiệm cộng thêm.
 

@@ -189,11 +189,12 @@ Mã và số dòng là của hàm đã đánh số trong prompt (`number_code`).
 - **Source:** các kết nối trong `tmp_list`, có thể đã bị đường shutdown giải phóng socket.
 - **Sink:** dereference `tc->t_sock->sk` ở L22 và `sk->sk_prot` ở L23.
 - **Điều kiện:** `tc->t_sock == NULL` khi đến vòng teardown.
-- **Guard:** `if (tc->t_sock)` ở L21. Đây là dòng duy nhất bản vá thêm vào so với 143.
+- **Guard:** `if (tc->t_sock)` ở L21. So với 143, bản vá bọc ba dòng L22–24 trong khối `if (tc->t_sock) { … }` (thêm L21 và dấu `}` ở L25); đây là thay đổi duy nhất giữa hai vế.
 - **Từng khâu:**
   - 5 agent phát hiện, Aggregator ra 4 candidate (CWE-416, 476, 362, 252).
   - Output Pruner không parse được. Lượt này không lưu `stop_reason`.
   - Validator bác cả 4 candidate. Với CWE-476: "The t_sock NULL check at L21 guards the socket dereferences."
+  - Lưu ý khi trích (review 2026-12-04): candidate CWE-476 gộp ba nghi vấn (`rtn` ở L8, `tc->conn`, `t_sock` ở L22–23), và Pruner đánh giả định A1 (`rtn` NULL) là `contradicted`; lý do của Validator cũng nêu điều này, nên riêng luật Special Cases đã đủ để bác. Vì vậy chỉ nói Validator "có trích guard L21", không nói candidate "bị bác vì L21".
   - Ở vế vuln 143, cùng candidate được giữ: "Nothing in this function checks tc->t_sock before dereferencing it."
 - **Kết luận:** benign, đúng, và lý do đúng. Ca này cho thấy khâu kiểm chứng làm được việc của nó khi guard nằm ngay trong hàm. Một ca không phải bằng chứng rằng khâu kiểm chứng làm giảm FP nói chung (xem mục 6).
 

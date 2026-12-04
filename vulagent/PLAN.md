@@ -19,7 +19,7 @@ Nguồn chuẩn: [REQUIREMENTS.md](REQUIREMENTS.md). Phần này thay cho mọi 
 | RQ2 — nhiều backend | Không chạy lại 3 model của bài; thay bằng: số công bố Qwen3 tính lại + Haiku của nhóm | ✅ bảng ở [error_analysis §1](docs/error_analysis.md) | 0 |
 | RQ3 — có/không context | Chạy SEVEN với `--skip context` | ✅ 1 lượt (VPS 28.92 không context vs 25.30 có context; chưa tách được khỏi biến thiên giữa lượt) — [error_analysis §6](docs/error_analysis.md); ✅ lượt (a) + nhánh đo nhiễu: context làm Pruner bác nhiều hơn (13/16 mẫu đổi cùng chiều, p ≈ 0,02), không cải thiện VPS — [§7–§8](docs/error_analysis.md) | (a) 292 + nhiễu 290 lời gọi |
 | RQ4 — theo CWE | Bảng per-CWE từ lượt SEVEN đã có | ✅ `metrics.py` xuất `per_cwe`; bảng ở [error_analysis §2](docs/error_analysis.md) | 0 |
-| RQ5 — oracle-CWE | Ngoài phạm vi trừ khi còn ngân sách; ghi rõ không tái hiện | ⏸ không làm | — |
+| RQ5 — oracle-CWE | Tính lại số công bố (17/18 khớp) + chạy lại ba chế độ bằng Haiku (2026-12-01 → 12-04) | ✅ đã làm, 1 lượt | [error_analysis §10](docs/error_analysis.md) |
 | Ablation bỏ Pruner / bỏ FinalValidator | **Chỉ có ở ACL** (Table 2), không bắt buộc theo đề; `--skip pruner` đã có, bỏ FinalValidator chưa có | ⏸ tùy ngân sách | ≈ 1 × lượt SEVEN mỗi cấu hình |
 | Demo | Chạy trực tiếp cặp 71/72 (~36 giây) + mở trace; có video dự phòng; thêm 1 ca candidate bị guard chặn lấy từ trace sẵn có | ⚠️ đã chọn ca (71/72, 143/144, 79 — [error_analysis §4](docs/error_analysis.md)); chưa có kịch bản và video | 0 |
 | Biện luận ưu/nhược | ≥ 3 ca (TP, FP bị loại, FN) trỏ vào code thật + ưu/nhược + threats | ⚠️ số liệu và ca đã có ở [error_analysis](docs/error_analysis.md); chưa viết thành mục báo cáo, chưa có threats | 0 |
@@ -151,8 +151,8 @@ Bảng chính của bài dùng PrimeVul 435 cặp. Chạy đủ tốn khoảng 5
 
 Ca đã chọn: cặp **71/72** (SQL injection `.format()` so với truy vấn tham số hóa, chạy thật khoảng 36 giây), ca phụ **143/144**, ca FN **79** (phát hiện đúng CWE rồi bị luật Special Cases của FinalValidator bác). Lý do chọn ở [error_analysis §4](docs/error_analysis.md).
 
-1. Viết `docs/demo_script.md`: lệnh chạy trực tiếp 71/72 (`--ids 71,72 --backend api --provider anthropic --confirm-paid --out results/raw/demo_live`), lời thoại theo từng khâu MetaAgent → Detection → Aggregator → TriggerPlanner → Pruner → FinalValidator, chỉ vào dòng mã source/sink/guard thật trong trace (`show_trace.py`).
-2. Phương án offline khi mất mạng: mở trace đã lưu của lượt chính, gồm `results/raw/seven_claude_haiku/traces/71_L71.json` và `72_L72.json`, bằng `show_trace.py`. Thư mục `demo_seven_pair_71_72` chỉ có trace 71. Thử lệnh trên máy trình chiếu trước buổi thuyết trình.
+1. Viết `docs/demo_script.md`: lệnh chạy trực tiếp 71/72 (`--ids 71,72 --backend api --provider anthropic --confirm-paid --out results/raw/demo_live_<N>`; mỗi lần chạy một thư mục mới, vì `run_pipeline.py` bỏ qua mẫu đã có trong `--out` và ghi đè `run_meta.json`), lời thoại theo từng khâu MetaAgent → Detection → Aggregator → TriggerPlanner → Pruner → FinalValidator, chỉ vào dòng mã source/sink/guard thật trong trace (`show_trace.py`).
+2. Phương án offline khi mất mạng: mở trace đã lưu của lượt chính, gồm `results/raw/seven_claude_haiku/traces/71_L71.json` và `72_L72.json`, bằng `show_trace.py`. Thư mục `demo_seven_pair_71_72` là replay output Qwen3 công bố (không có token), nên không dùng làm phương án offline. Thử lệnh trên máy trình chiếu trước buổi thuyết trình.
 3. Thêm một ca "candidate bị guard chặn" lấy từ trace sẵn có (TN có candidate bị Validator bác đúng).
 4. Quay video 3–5 phút (màn hình + lời thoại). Video để ở thư mục chung, không commit.
 5. Diễn tập đủ hai lần liên tiếp, ghi thời gian.
@@ -184,7 +184,7 @@ Người **không** viết phần đó đọc lại và tính lại số:
 
 Tiêu chí 1–2 (4 điểm) chưa có gì. Có thể dựng khung ngay và điền số cuối sau.
 
-1. Khung báo cáo `docs/report.md` (hoặc định dạng nhóm chốt): (1) bối cảnh và vấn đề; (2) phương pháp 4 giai đoạn kèm trace cặp 71/72; (3) khác biệt arXiv ↔ ACL và lý do lấy ACL làm mốc ([source_audit §7.7](docs/source_audit.md)); (4) cài đặt của nhóm: phần tự viết, phần dùng lại, model thay thế; (5) RQ1–RQ4 bảng số, RQ5 ghi rõ không làm và lý do; (6) cải tiến v2 với kết quả âm và đối chứng; (7) biện luận (T5); (8) tái lập: lệnh, commit, chi phí.
+1. Khung báo cáo `docs/report.md` (hoặc định dạng nhóm chốt): (1) bối cảnh và vấn đề; (2) phương pháp 4 giai đoạn kèm trace cặp 71/72; (3) khác biệt arXiv ↔ ACL và lý do lấy ACL làm mốc ([source_audit §7.7](docs/source_audit.md)); (4) cài đặt của nhóm: phần tự viết, phần dùng lại, model thay thế; (5) RQ1–RQ5 bảng số (RQ5: số công bố tính lại + Haiku ba chế độ); (6) cải tiến v2 với kết quả âm và đối chứng; (7) biện luận (T5); (8) tái lập: lệnh, commit, chi phí.
 2. Slide 15–20 trang theo đúng thứ tự đó, mỗi bảng số ghi nguồn file trong `results/tables/`.
 3. Mọi số trên slide phải trỏ được tới một file trong `results/tables/` hoặc số paper có ghi phiên bản.
 
@@ -194,7 +194,7 @@ Tiêu chí 1–2 (4 điểm) chưa có gì. Có thể dựng khung ngay và đi�
 
 Nhóm chốt và ghi lý do vào bảng §0.1:
 
-- **RQ5 (oracle-CWE):** đề xuất không làm, ghi lý do: ngoài phạm vi ngân sách, cần CWE gốc làm đầu vào.
+- **RQ5 (oracle-CWE):** ~~đề xuất không làm~~ → đã làm (2026-12-01 → 12-04): tính lại số công bố và chạy ba chế độ bằng Haiku, xem [error_analysis §10](docs/error_analysis.md).
 - **Ablation ACL** (`--skip pruner` đã có, bỏ FinalValidator chưa có mã): chỉ có trong bản ACL, không bắt buộc. Mỗi cấu hình tốn ~1 lượt SEVEN (~1.550 lời gọi).
 - **Lượt 2–3 cho SEVEN:** giúp tách hiệu ứng khỏi nhiễu ở RQ3, mỗi lượt ~1.550 lời gọi.
 - **Cải tiến:** giữ pilot âm làm kết quả tiêu chí 4, hoặc thử một biến thể mới với giao thức và ngưỡng ghi **trước** khi chạy, như cách §0.2 đã làm.
