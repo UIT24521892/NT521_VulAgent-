@@ -47,9 +47,9 @@ project_521/
 │   ├── experiment_manifest.yaml  # khóa giao thức thực nghiệm, số liệu paper, shasum dữ liệu
 │   ├── .env.example    #   mẫu biến môi trường (không chứa key)
 │   ├── docs/           #   source_audit, reproduction_contract, reproduction_plan (C0–C5), error_analysis (RQ2/RQ4, FN theo khâu, ca demo)
-│   ├── scripts/        #   run_pipeline.py, show_trace.py, metrics.py, analyze_errors.py, compare_verification.py (chấm cải tiến v2), make_subset.py (tập con PrimeVul), combine_predictions.py (kết hợp OR/AND hai lượt + McNemar)
+│   ├── scripts/        #   run_pipeline.py, show_trace.py, metrics.py, analyze_errors.py, compare_verification.py (chấm cải tiến v2), make_subset.py (tập con PrimeVul), combine_predictions.py (kết hợp OR/AND hai lượt + McNemar), compare_runs.py (so hai lượt cùng tập: cặp, McNemar)
 │   ├── src/            #   pipeline.py, llm.py (backend replay/api), schema.py (validator output), portable.py (helper tương thích hệ điều hành)
-│   ├── tests/          #   test_pipeline.py, test_verification.py, test_prefix_replay.py, test_make_subset.py, test_portable.py, test_scripts_portable.py, test_validator_rule.py, test_combine_predictions.py (unittest, không cần mạng)
+│   ├── tests/          #   test_pipeline.py, test_verification.py, test_prefix_replay.py, test_make_subset.py, test_portable.py, test_scripts_portable.py, test_validator_rule.py, test_combine_predictions.py, test_compare_runs.py (unittest, không cần mạng)
 │   ├── configs/        #   danh sách ID cố định (demo, R3, pilot kiểm chứng v2)
 │   ├── prompts_v2/     #   prompt Pruner và Validator của nhóm cho kiểm chứng tĩnh v2
 │   ├── prompts_v3/     #   luật cũ/mới cho Validator v3 (chỉ đổi luật contradicted; không chép prompt gốc)

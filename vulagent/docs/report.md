@@ -11,7 +11,10 @@
 - **Kết quả chính (SEVEN 83 cặp, Haiku, 1 lượt).** VulAgent: P-C 28,92 · P-R 3,61 · VPS 25,30 · FPR 24,10. Baseline CoT cùng model, cùng 166 ID: VPS 28,92. Chênh 3,6 điểm VPS (3 cặp) cùng cỡ với dao động đo được giữa hai lượt cùng cấu hình (2,4 điểm, mới một phép đo) và kiểm định theo mẫu không phân biệt được (p ≈ 0,76). **Với Haiku, VulAgent không hơn CoT**, trong khi tốn khoảng 9–13 lần token. Trên PrimeVul 100 cặp: VulAgent VPS 6,12 so với CoT 13,00 (p ≈ 0,28).
 - **Kiểm chứng số công bố.** Từ output Qwen3 do tác giả công bố, nhóm tính lại đủ 6 cột SEVEN và P-C/P-R/VPS của PrimeVul; ba dòng RQ5 oracle-CWE khớp 17/18 số (VPS của VulAgent: in 22,98, số đếm cho 22,89).
 - **Điểm yếu thấy từ trace.** 28/42 FN trên SEVEN là lỗ hổng đã được phát hiện đúng CWE rồi bị khâu kiểm chứng loại (luật *Special Cases*, thiếu bằng chứng bị coi như bị bác, Pruner tự xóa issue). Output Pruner bị cắt ở `max_tokens`: 73/186 trên PrimeVul, 37–41/144 trên SEVEN.
-- **Cải tiến (tiêu chí 4).** Kiểm chứng tĩnh v2, pilot 56 mẫu: cứu 26/28 FN nhưng làm 19/28 TN thành FP. **Kết quả âm**, dừng trước lượt đầy đủ.
+- **Cải tiến (tiêu chí 4)** gồm ba bước, có giao thức ghi trong git trước khi chạy (mục 6):
+  - (1) Kiểm chứng tĩnh v2, pilot 56 mẫu: cứu 26/28 FN nhưng làm 19/28 TN thành FP. **Âm**, dừng trước lượt đầy đủ.
+  - (2) **Validator v3**: chỉ đổi một luật (giả định bị bác chỉ làm hỏng đường kích hoạt khi là điều kiện cần), chạy đủ 166 mẫu SEVEN. **Đạt cả ba tiêu chí đăng ký trước**: P-C − P-R 23 so với 19 của đối chứng, FP 20 so với 19, recall 51,81 so với 45,78. Mức tăng chưa có ý nghĩa thống kê (McNemar p ≈ 0,48) và cùng cỡ dao động giữa hai lượt đối chứng.
+  - (3) Kết hợp OR(VulAgent, CoT), chọn trên SEVEN, kiểm tra trên PrimeVul 100 cặp: VPS 9,00, kém CoT (13,00). **Âm**; tập kiểm tra không mù.
 - **Chưa làm / chưa có:** ablation thành phần của bản ACL, lượt 2–3, RQ3 trên PrimeVul, video demo dự phòng (kịch bản demo mới có bản nháp, mục 7.6).
 
 ## Mục lục
@@ -21,7 +24,7 @@
 3. Khác biệt arXiv ↔ ACL và lý do lấy ACL làm mốc
 4. Cài đặt của nhóm
 5. Kết quả RQ1–RQ5
-6. Cải tiến v2 (kết quả âm)
+6. Cải tiến: v2 (âm), Validator v3 (đạt tiêu chí, chưa có ý nghĩa thống kê), OR (âm)
 7. Biện luận
 8. Tái lập: lệnh, commit, chi phí
 9. Thông tin chưa chốt
@@ -295,7 +298,7 @@ Lý do không chạy (theo [PLAN §0.1, T8](../PLAN.md) và [source_audit §7.7a
 | RQ5 | Tính lại số công bố; Haiku chạy đủ ba cách, 1 lượt | 5.5 |
 | Ablation ACL Table 2 | Không làm, có lý do | 5.6 |
 
-## 6. Cải tiến v2: kiểm chứng tĩnh (tiêu chí 4, **kết quả âm**)
+## 6. Cải tiến (tiêu chí 4): v2 âm → v3 một luật đạt tiêu chí → kết hợp OR âm
 
 ### 6.1 Căn cứ và giả thuyết
 
@@ -336,7 +339,47 @@ Nguồn: `results/tables/seven_claude_haiku_verification_v2_pilot.json`; [error_
 
 V2 trùng quy tắc "giữ mọi candidate" ở **54/56 mẫu** (hai mẫu khác: 45 và 121, v2 vẫn bác hết). Nghĩa là trong thí nghiệm này v2 gần như thôi không loại candidate nào; thêm vào đó đây là đo hiệu ứng **tổng hợp** của cả thiết kế (đổi đầu vào, prompt, trần token), không quy được cho từng luật. Mới có 1 trong 12 cặp là P-C.
 
-**Kết luận.** Hướng "chỉ bác khi có bằng chứng ở dòng cụ thể" cứu được FN (26/28) nhưng đổi 19/28 TN thành FP: đó là toàn bộ 19 TN có candidate, 9 TN còn lại không có candidate nào để giữ; chưa mở rộng sang 166 mẫu ([PLAN §0.2](../PLAN.md)). Chưa thử biến thể mới. `[CHƯA CHỐT: nhóm có thử biến thể thứ hai, với ngưỡng ghi trước trong git, hay giữ pilot âm làm kết quả tiêu chí 4]`. Hướng sửa khác đã xác định nhưng chưa làm: bác đường chỉ khi giả định bị bác là điều kiện **cần**; nâng trần Pruner và lưu `stop_reason` ([error_analysis §5](error_analysis.md)).
+**Kết luận.** Hướng "chỉ bác khi có bằng chứng ở dòng cụ thể" cứu được FN (26/28) nhưng đổi 19/28 TN thành FP: đó là toàn bộ 19 TN có candidate, 9 TN còn lại không có candidate nào để giữ; chưa mở rộng sang 166 mẫu ([PLAN §0.2](../PLAN.md)). Bài học rút ra: nới cả khâu kiểm chứng làm mất khả năng phân biệt hai vế cặp. Vì vậy biến thể tiếp theo chỉ đổi **một luật** (6.4).
+
+### 6.4 Validator v3: chỉ đổi luật "contradicted" (SEVEN, 166 mẫu)
+
+**Thiết kế.** Giao thức, lệnh và ngưỡng được commit ở `7060023` **trước khi** chạy. Một model khác đã duyệt độc lập trước khi commit.
+
+- *Thay đổi.* Luật *Special Cases* gốc ("giả định bị `contradicted` → bác cả đường") được thay bằng: chỉ bác khi giả định đó là **điều kiện cần** để kích hoạt; nếu không thì xét theo các tiêu chí còn lại ([prompts_v3/](../prompts_v3/)). Prompt dựng lúc chạy bằng cách thay đúng một lần chuỗi cũ trong prompt gốc. 14 prompt còn lại giữ nguyên byte.
+- *Cách chạy.* Phần đầu (MetaAgent → TriggerPlanner) phát lại từ trace của lượt gốc. Chỉ Pruner và Validator gọi API.
+- *Đối chứng chính.* `ctx_prefix`: cùng cách phát lại, prompt Validator gốc.
+- *Tiêu chí (cả ba).* P-C − P-R ≥ 22 (vượt cả hai lượt đối chứng); FP ≤ 27; số FN có candidate bị bác hết ≤ 34.
+
+**Kết quả** ([error_analysis §11b](error_analysis.md); bảng `results/tables/seven_claude_haiku_v3.json`, `.compare.json`):
+
+| Lượt | P-C | P-R | P-C − P-R | VPS | FPR | Recall | FN có candidate bị bác hết |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Đối chứng `ctx_prefix` | 21 | 2 | 19 | 22,89 | 22,89 | 45,78 | 38 |
+| Lượt gốc | 24 | 3 | 21 | 25,30 | 24,10 | 49,40 | 35 |
+| **v3** | **26** | 3 | **23** | **27,71** | 24,39 | 51,81 | **33** |
+
+- **Đạt cả ba tiêu chí**, kể cả khi gán mẫu duy nhất còn `unknown` (idx 90, vế fixed) theo cách bất lợi nhất: P-C − P-R = 22, FP = 21.
+- **Không có ý nghĩa thống kê.** McNemar mức mẫu so với đối chứng: 11 / 7, p ≈ 0,48. Mức tăng 4 cặp so với đối chứng chính, 2 cặp so với lượt gốc, trong khi hai lượt đối chứng đã chênh nhau 2 cặp.
+- **Khác v2, v3 không làm mất khả năng phân biệt cặp.** Số cặp cả hai vulnerable vẫn là 17, FPR gần như giữ nguyên.
+- **Chưa tách được hiệu ứng của luật mới khỏi dao động khi gọi lại.** Chỉ 6 output Validator nói rõ giả định bị bác là "không cần".
+- **Chi phí:** 296 lời gọi, 2,04M token vào, 0,74M token ra.
+
+**Kết luận v3.** Đây là cải tiến có đối chứng cùng model, cùng ID, có tiêu chí ghi trước, và đạt tiêu chí. Bằng chứng còn yếu: 1 lượt, p ≈ 0,48, cùng benchmark đã dùng để tìm ra lỗi. Báo cáo trình bày v3 là **"cải thiện nhỏ, phù hợp giả thuyết, chưa khẳng định"**.
+
+### 6.5 Kết hợp OR(VulAgent, CoT): chọn trên SEVEN, kiểm tra trên PrimeVul (0 đồng)
+
+Trên SEVEN, OR cho P-C − P-R = 26, so với 21 của VulAgent và 24 của CoT. Quy tắc được khóa trong commit `7060023`, rồi chấm trên PrimeVul 100 cặp ([error_analysis §11a](error_analysis.md)):
+
+| | P-C − P-R | VPS | FPR | Recall |
+|---|---:|---:|---:|---:|
+| VulAgent | 6 | 6,12 | 30,30 | 35,71 |
+| CoT | 13 | 13,00 | 15,00 | 28,00 |
+| OR | 9 | 9,00 | 33,00 | 42,00 |
+
+- **Không đạt** tiêu chí ≥ 14. OR tăng recall nhưng FPR tăng nhiều hơn.
+- Tập kiểm tra **không mù**: bảng chéo VulAgent × CoT trên PrimeVul đã được commit từ trước. Kết quả âm này chỉ cho thấy cách kết hợp chọn trên SEVEN không chuyển sang PrimeVul.
+
+Hướng còn lại, chưa làm: lặp lượt v3 và đối chứng để đo phương sai; chạy v3 trên PrimeVul; nâng trần Pruner và lưu `stop_reason` ([error_analysis §5](error_analysis.md)).
 
 ## 7. Biện luận
 
@@ -440,6 +483,15 @@ python3 scripts/convert_rq5_published.py
 python3 scripts/compare_verification.py --gt "$D" --baseline results/raw/seven_claude_haiku \
     --run results/raw/seven_claude_haiku_verification_v2_pilot --pilot --out results/tables/seven_claude_haiku_verification_v2_pilot.json
 python3 scripts/analyze_discussion.py review
+# Tiêu chí 4: Validator v3 (gọi API, ~290 lời gọi) và chấm so với đối chứng ctx_prefix
+python3 scripts/run_pipeline.py --data "$D" --out results/raw/seven_claude_haiku_v3 --backend api --provider anthropic \
+    --reuse-prefix-from results/raw/seven_claude_haiku --validator-rule v3 --limit 166 --confirm-paid
+python3 scripts/metrics.py --gt "$D" --pred results/raw/seven_claude_haiku_v3/predictions.jsonl --out results/tables/seven_claude_haiku_v3
+python3 scripts/compare_runs.py --gt "$D" --base results/raw/seven_claude_haiku_ctx_prefix --run results/raw/seven_claude_haiku_v3 \
+    --extra-base results/raw/seven_claude_haiku --out results/tables/seven_claude_haiku_v3.compare.json
+# Tiêu chí 4: kết hợp OR (0 đồng), lệnh đầy đủ ở PLAN §0.2 mục B
+python3 scripts/combine_predictions.py --a results/raw/primevul100_claude_haiku/predictions.jsonl \
+    --b results/raw/primevul100_claude_haiku_cot/predictions.jsonl --rule or --out-dir results/raw/primevul100_or_vulagent_cot
 ```
 
 Các lệnh đầy đủ cho từng bảng ở [error_analysis](error_analysis.md) (§6–§10) và [README](../README.md) (có bản PowerShell cho Windows và phiếu kiểm tra 9 bước). Cách kiểm "bảng tạo lại trùng bảng đã commit": so JSON bằng `json.load` và CSV theo byte (xem [PLAN §0.4 T1](../PLAN.md)). Review chéo trên Windows 11 tạo lại trùng 8 bảng ([review_rq3_pilot, mục a](review_rq3_pilot.md)): `seven_claude_haiku{,_noctx,_noctx_prefix,_ctx_prefix}`, `seven_claude_haiku_cot`, ba bảng PrimeVul.
@@ -474,6 +526,8 @@ Token cộng từ trường `cost` của mọi dòng `predictions.jsonl` (gồm 
 | RQ5 Direct (Haiku) | `rq5_claude_haiku_direct` | 166 | 598.815 | 190.144 | error_analysis §10b (cộng trường `cost`) |
 | RQ5 VulTrial (Haiku) | `rq5_claude_haiku_vultrial` | 501 (498 + 3 chạy lại idx 161) | 1.033.335 | 326.996 | error_analysis §10b |
 | RQ5 VulAgent-oracle (Haiku) | `rq5_claude_haiku_vulagent` | 502 (gồm 2 lần Pruner bị cắt) | 2.502.617 | 791.035 | error_analysis §10b (khớp `run_meta_part{1,2,3}.json`) |
+| Validator v3 (chỉ Pruner + Validator) | `seven_claude_haiku_v3` | 288 + 6 + 2 chạy lại | 2.044.459 | 743.293 | error_analysis §11b (cộng `cost_totals` của 3 `run_meta`) |
+| Kết hợp OR trên SEVEN và PrimeVul | `seven_or_vulagent_cot`, `primevul100_or_vulagent_cot` | 0 | 0 | 0 | tổ hợp hai lượt đã có |
 
 Số lời gọi trong trường `cost` của các lượt `*_prefix` đã cộng cả lời gọi phát lại (1.540); bảng trên chỉ ghi lời gọi API thật như error_analysis. Tham chiếu: paper nêu trung bình 8,83 lời gọi LLM và 7.036,95 token output mỗi mẫu (arXiv v1 Sec 3.2, [source_audit §7.5](source_audit.md)); nhóm đo khoảng 9,3 lời gọi/mẫu và 11,2k token ra/mẫu trên SEVEN (1,86M/166), khác model và cách đếm nên chỉ để tham khảo.
 

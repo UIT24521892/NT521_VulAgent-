@@ -29,6 +29,10 @@ Xếp theo tiêu chí chấm ở [REQUIREMENTS.md](REQUIREMENTS.md); trạng th�
 - [x] Hiện thực hai prompt kiểm chứng tĩnh, giữ candidate theo ID, tăng trần Pruner và ghi `stop_reason`.
 - [x] Hoàn tất pilot 28 FN + 28 TN theo danh sách cố định và chấm điều kiện mở rộng.
 - [x] Ghi nhận kết quả âm trước lượt 166 mẫu vì 19 TN chuyển sai, vượt ngưỡng 2.
+- [x] Commit giao thức v3 (một luật) và OR trước khi có số (`7060023`); Fable duyệt.
+- [x] Chạy v3 đủ 166 mẫu SEVEN: đạt cả 3 tiêu chí (P-C − P-R 23, FP 20, FN có candidate bị bác hết 33). McNemar p ≈ 0,48 nên chưa có ý nghĩa thống kê. Xem `docs/error_analysis.md` §11b.
+- [x] Chấm OR(VulAgent, CoT) trên PrimeVul 100 cặp: 9 < 14, âm. Xem `docs/error_analysis.md` §11a.
+- [ ] Lặp lượt v3 và đối chứng để đo phương sai, hoặc chạy v3 trên tập khác. Cả hai đều tốn phí và cần duyệt.
 
 ## Tái lập và an toàn
 - [ ] Tập mẫu, model, prompt hash, ngày chạy, chi phí của mỗi lượt nằm trong `run_meta.json`/manifest.

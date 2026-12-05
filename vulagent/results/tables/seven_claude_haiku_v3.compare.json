@@ -1,0 +1,78 @@
+{
+  "gt": "upstream/VulAgent/Quickly reproduce the experiment/seven_test_with_idx_context_cleaned.jsonl",
+  "base": "results/raw/seven_claude_haiku_ctx_prefix",
+  "run": "results/raw/seven_claude_haiku_v3",
+  "base_summary": {
+    "TP": 38,
+    "FP": 19,
+    "FN": 45,
+    "TN": 64,
+    "unknown": 0,
+    "FN_candidates_rejected": 38,
+    "P_C": 21,
+    "P_R": 2,
+    "P_C_minus_P_R": 19,
+    "pairs": 83,
+    "pairs_missing": 0
+  },
+  "run_summary": {
+    "TP": 43,
+    "FP": 20,
+    "FN": 40,
+    "TN": 62,
+    "unknown": 1,
+    "FN_candidates_rejected": 33,
+    "P_C": 26,
+    "P_R": 3,
+    "P_C_minus_P_R": 23,
+    "pairs": 83,
+    "pairs_missing": 1
+  },
+  "extra_base": {
+    "results/raw/seven_claude_haiku": {
+      "TP": 41,
+      "FP": 20,
+      "FN": 42,
+      "TN": 63,
+      "unknown": 0,
+      "FN_candidates_rejected": 35,
+      "P_C": 24,
+      "P_R": 3,
+      "P_C_minus_P_R": 21,
+      "pairs": 83,
+      "pairs_missing": 0
+    }
+  },
+  "pair_transitions": {
+    "P-C -> P-C": 17,
+    "P-C -> P-R": 1,
+    "P-C -> cả hai benign": 1,
+    "P-C -> cả hai vuln": 2,
+    "P-R -> P-R": 1,
+    "P-R -> cả hai benign": 1,
+    "cả hai benign -> P-C": 7,
+    "cả hai benign -> cả hai benign": 34,
+    "cả hai benign -> cả hai vuln": 1,
+    "cả hai benign -> thiếu": 1,
+    "cả hai vuln -> P-C": 2,
+    "cả hai vuln -> P-R": 1,
+    "cả hai vuln -> cả hai vuln": 14
+  },
+  "mcnemar": {
+    "only_run_correct": 11,
+    "only_base_correct": 7,
+    "both_correct": 94,
+    "both_wrong": 53,
+    "excluded_unknown": 1,
+    "p_value": 0.480682373046875
+  },
+  "variants_in_run": {
+    "validator_rule_v3": 166
+  },
+  "not_necessary_mentions": {
+    "samples": 6,
+    "validator_outputs": 6,
+    "pattern": "\\b(not|isn't|is not|no longer)\\s+(a\\s+)?necessary\\b|\\bunnecessary\\b"
+  },
+  "pair_warnings": []
+}

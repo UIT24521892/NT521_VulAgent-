@@ -104,6 +104,15 @@ Cờ `--validator-rule v3` (mặc định `upstream`) chỉ đổi luật `contr
 
 `scripts/combine_predictions.py` kết hợp hai file `predictions.jsonl` cùng tập idx theo `--rule or|and` (`--unknown-policy fallback` lấy nguồn kia khi một nguồn `unknown`) và ghi `predictions.jsonl` + `combine_meta.json` để chấm bằng `metrics.py`; `--gt GT --mcnemar P1 P2` tính McNemar chính xác hai phía mức mẫu. Giao thức và lệnh ở [PLAN §0.2](PLAN.md).
 
+`scripts/compare_runs.py --gt GT --base RUN0 --run RUN1 [--extra-base RUN2] --out X.compare.json` so hai lượt chạy trên cùng tập mẫu. Kết quả gồm:
+- số đếm mức mẫu và mức cặp;
+- số FN có candidate bị bác hết;
+- bảng chuyển trạng thái từng cặp;
+- McNemar;
+- số output Validator nhắc giả định "không cần".
+
+Script này dùng để chấm Validator v3 (`--validator-rule v3`) với đối chứng `ctx_prefix`.
+
 ## Kiểm chứng tĩnh v2 trên SEVEN
 
 Giao thức và ngưỡng quyết định đã khóa trong [PLAN.md §0.2](PLAN.md#02-tiêu-chí-4-1đ-cải-tiến-có-đối-chứng). V2 dùng cùng hàm, context và model với lượt Haiku đối chứng. Chế độ này đọc CWE và vị trí của candidate từ đầu ra Aggregator đã lưu. Pruner ghi nhận bằng chứng theo ID và Validator xét toàn bộ danh sách gốc.

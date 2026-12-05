@@ -339,3 +339,101 @@ Ghi chú:
 - Chi phí VulAgent, cộng trường `cost` của mọi bản ghi (từng phần khớp đúng `cost_totals` trong `run_meta_part{1,2,3}.json`): 151 mẫu đầu 452 lời gọi, 1.852.385 token vào, 694.430 ra; chạy nốt 15 mẫu 44 lời gọi, 606.801 vào, 83.920 ra; chạy lại 2 mẫu 6 lời gọi, 43.431 vào, 12.685 ra. Tổng cả lượt, gồm cả hai lần Pruner bị cắt: 502 lời gọi, 2.502.617 token vào, 791.035 ra, ước tính khoảng 0,65 USD theo giá 0,10/0,50 USD mỗi triệu token vào/ra. Riêng hai lần gọi script ngày 2026-12-04: 50 lời gọi, 650.232 token vào, 96.605 ra, khoảng 0,11 USD. Đây là ước tính, chưa đối chiếu với số tiền trên Console. Giá trên áp dụng cho prompt tới 100 nghìn token; hai lời gọi Pruner của idx 163 và 164 ước khoảng 98 nghìn token vào (chia token của mẫu theo số ký tự prompt từng lời gọi), nên nếu chúng vượt ngưỡng thì số tiền thật cao hơn ước tính.
 - So ba chế độ trên cùng 166 mẫu (mỗi chế độ 1 lượt, backend không đặt `temperature`). Số mẫu đúng: Direct 117, VulAgent 115, VulTrial 112. Số mẫu báo vulnerable (TP + FP): Direct 64, VulAgent 44, VulTrial 37. Theo thứ tự đó FPR là 18.07, 7.23, 4.82 và recall là 59.04, 45.78, 39.76; precision của VulAgent là 86.36 (Direct 76.56, VulTrial 89.19). Cả VulAgent và VulTrial đều P-R = 0, Direct có 3 cặp P-R. VPS: Direct 40.96, VulAgent 38.55, VulTrial 34.94, tức chênh 2 và 3 cặp trên 83 cặp (1 cặp ≈ 1.2 điểm). Thứ tự VPS Direct > VulAgent > VulTrial giống thứ tự của output công bố bằng GPT-4o (§a: 24.10, 22.89, 18.07). Thứ tự này chỉ dựa trên chênh 2 và 3 cặp của một lượt chạy (bản công bố: 1 và 4 cặp), nên chưa đủ để coi là ổn định. Haiku có FPR thấp hơn ở cả ba cách (bản công bố: 49.40, 20.48, 39.76), và thứ tự FPR cũng khác: ở Haiku VulTrial thấp nhất, ở bản công bố VulAgent thấp nhất. Đây là hai model, hai lần chạy khác điều kiện nên chỉ là đối chiếu mô tả, không phải tái hiện cùng điều kiện.
 - McNemar chính xác hai phía trên mức mẫu (đếm mẫu chỉ một cách đúng, kiểm nhị thức với p = 0,5 trên các mẫu bất đồng, nhân đôi phía nhỏ; đoạn mã nhỏ đọc `pred` từ ba `predictions.jsonl` và `target` từ file ground truth, không lưu vào repo): Direct–VulTrial 17 / 12 mẫu (chỉ Direct đúng / chỉ VulTrial đúng), p ≈ 0,46; Direct–VulAgent 18 / 16, p ≈ 0,86; VulTrial–VulAgent 10 / 13, p ≈ 0,68. Không cặp nào khác biệt có ý nghĩa thống kê ở mức 0,05. Với chỉ 23–34 mẫu bất đồng mỗi cặp, phép kiểm này cũng không đủ mạnh để khẳng định ba cách ngang nhau. Với một lượt mỗi chế độ, không đặt `temperature` và chỉ 166 mẫu (hai mẫu cùng cặp không độc lập), nhóm không kết luận cách nào tốt hơn. Điều số liệu cho thấy: accuracy của ba cách nằm trong khoảng 67,5–70,5% và chênh lệch chưa phân biệt được với nhiễu; ba cách khác nhau rõ hơn ở số mẫu báo vulnerable (64 / 44 / 37).
+
+## 11. Tiêu chí 4 — hai cải tiến sau pilot v2 (giao thức đăng ký trước ở commit `7060023`)
+
+Giao thức, tiêu chí và lệnh ở [PLAN §0.2](../PLAN.md). Commit `7060023` ghi giao thức trước khi có số của v3 và trước khi chấm OR trên PrimeVul. Commit chưa được push nên dấu thời gian chỉ là của git cục bộ. Cả hai phần đều đã được một model khác duyệt độc lập trước khi commit; phần B được sửa lại câu chữ theo bản duyệt đó, xem mục "mức mù" bên dưới.
+
+### a) B — OR(VulAgent, CoT) trên PrimeVul 100 cặp (0 đồng, **kết quả âm**)
+
+```bash
+python3 scripts/combine_predictions.py --a results/raw/primevul100_claude_haiku/predictions.jsonl \
+  --b results/raw/primevul100_claude_haiku_cot/predictions.jsonl --rule or --unknown-policy fallback \
+  --out-dir results/raw/primevul100_or_vulagent_cot
+python3 scripts/metrics.py --gt data/primevul_subset100.jsonl --pred results/raw/primevul100_or_vulagent_cot/predictions.jsonl \
+  --out results/tables/primevul100_or_vulagent_cot
+python3 scripts/combine_predictions.py --gt data/primevul_subset100.jsonl --mcnemar \
+  results/raw/primevul100_or_vulagent_cot/predictions.jsonl results/raw/primevul100_claude_haiku/predictions.jsonl
+python3 scripts/combine_predictions.py --gt data/primevul_subset100.jsonl --mcnemar \
+  results/raw/primevul100_or_vulagent_cot/predictions.jsonl results/raw/primevul100_claude_haiku_cot/predictions.jsonl
+```
+
+| Cách (PrimeVul 100 cặp, Haiku) | P-C | P-R | P-C − P-R | VPS | FPR | Recall | TP / FP / FN / TN | Bảng |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| VulAgent | 17 | 11 | 6 | 6,12 (98 cặp) | 30,30 | 35,71 | 35 / 30 / 63 / 69 | `primevul100_claude_haiku.json` |
+| CoT | 16 | 3 | 13 | 13,00 | 15,00 | 28,00 | 28 / 15 / 72 / 85 | `primevul100_claude_haiku_cot.json` |
+| **OR (fallback)** | 18 | 9 | **9** | **9,00** | 33,00 | 42,00 | 42 / 33 / 58 / 67 | `primevul100_or_vulagent_cot.json` |
+| OR, để 3 mẫu unknown (độ nhạy) | 18 | 8 | 10 | 10,20 (98 cặp skip) / 10,00 (100 cặp count_wrong) | 33,33 | 42,86 | — | không commit (thư mục tạm) |
+
+- **Tiêu chí** P-C − P-R ≥ 14 **không đạt** (9). Phần độ nhạy cũng không đạt (10), nên cách xử lý 3 mẫu unknown không đổi kết luận. Đạt FPR ≤ 40,30% không mang thông tin, vì ràng buộc này luôn đạt (PLAN §0.2).
+- **Khớp suy luận trước khi chấm.** Trong 10 mẫu VulAgent đoán benign mà CoT đoán vulnerable, có k = 3 mẫu là vế fixed (236125, 412117, 453265) và 7 mẫu là vế vulnerable. Công thức đã ghi trong giao thức cho P-C − P-R = 15 − 2·3 = 9 và FPR = 33%, trùng số chấm. CoT đoán benign cả 3 mẫu VulAgent `unknown`, nên fallback cho benign.
+- **McNemar mức mẫu:**
+  - OR vs VulAgent: 7 / 3 mẫu (chỉ OR đúng / chỉ VulAgent đúng), p ≈ 0,34; 3 mẫu unknown bị loại.
+  - OR vs CoT: 14 / 18, p ≈ 0,60.
+  - Không có khác biệt nào có ý nghĩa thống kê.
+- **Điều số liệu cho thấy:** trên SEVEN, OR hơn CoT 2 cặp (26 so với 24), trong mức dao động. Sang PrimeVul thì OR kém CoT 4 cặp. Thêm phán quyết vulnerable của VulAgent làm recall tăng 14 điểm so với CoT nhưng FPR cũng tăng 18 điểm, nên phân biệt hai vế cặp kém đi. Lợi thế của OR trên SEVEN không chuyển sang tập kiểm tra.
+- **Mức "mù".** Tập kiểm tra này **không mù**: bảng chéo VulAgent × CoT trên PrimeVul đã được commit từ trước (discussion §4, `discussion_counts.json`). Trước khi chấm, người duyệt đã suy ra kết quả chỉ còn phụ thuộc vào k. Vì vậy kết quả âm này chủ yếu xác nhận rằng cách kết hợp chọn trên SEVEN không tổng quát hóa, không phải một phép kiểm tra độc lập.
+
+### b) A — Validator v3 trên SEVEN 166 mẫu (**đạt cả ba tiêu chí, chưa có ý nghĩa thống kê**)
+
+Chạy ngày 2026-12-05 (22:57–23:48), `claude-haiku-5-5`, trần 4096, effort `low`, commit `7060023`. Lệnh đúng như PLAN §0.2: `--reuse-prefix-from results/raw/seven_claude_haiku --validator-rule v3 --limit 166`. `run_meta.json` ghi các thông tin sau:
+- sha256 prompt Validator: gốc `74c2fc0e…`, v3 `34ddb33c…`;
+- sha256 hai file luật: `72263d76…`, `a51c7823…`;
+- `variant` là `validator_rule_v3` ở 166/166 dòng.
+
+**Unknown.** Lượt đầu ra 3 mẫu `unknown` (90, 129, 145), cả ba đều do output Validator không có `confirmed_issues`/`reported_issues`. Hai lần chạy lại đều bằng cùng lệnh với `--ids`, sau khi xóa dòng unknown khỏi `predictions.jsonl`:
+- Lần 1: 129 và 145 ra phán quyết.
+- Lần 2: chỉ chạy idx 90, vẫn `unknown`.
+
+Bản ghi gốc được giữ ở `predictions_pass1.jsonl`, `traces_pass1/`, `run_meta_pass1.json`, cùng `*_pass2*` cho lần 1. Idx 90 là vế fixed của cặp (89, 90), và v3 đoán benign cho idx 89.
+
+**Chi phí.** 296 lời gọi API thật cho Pruner + Validator (288 + 6 + 2), 2.044.459 token vào, 743.293 token ra. Tổng token lấy từ `cost_totals` của ba `run_meta`. Trường `llm_calls` (1.540 + 29 + 10) cộng cả các lời gọi phát lại.
+
+```bash
+D="upstream/VulAgent/Quickly reproduce the experiment/seven_test_with_idx_context_cleaned.jsonl"
+python3 scripts/metrics.py --gt "$D" --pred results/raw/seven_claude_haiku_v3/predictions.jsonl --out results/tables/seven_claude_haiku_v3
+python3 scripts/compare_runs.py --gt "$D" --base results/raw/seven_claude_haiku_ctx_prefix --run results/raw/seven_claude_haiku_v3 \
+  --extra-base results/raw/seven_claude_haiku --out results/tables/seven_claude_haiku_v3.compare.json
+```
+
+| Lượt (SEVEN 83 cặp, Haiku) | TP / FP / FN / TN / unknown | P-C | P-R | P-C − P-R | VPS | FPR | FN có candidate bị bác hết |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Đối chứng chính `ctx_prefix` | 38 / 19 / 45 / 64 / 0 | 21 | 2 | 19 | 22,89 | 22,89 | 38 |
+| Đối chứng phụ: lượt gốc | 41 / 20 / 42 / 63 / 0 | 24 | 3 | 21 | 25,30 | 24,10 | 35 |
+| **v3** | 43 / 20 / 40 / 62 / 1 | **26** | 3 | **23** | 27,71 (83 cặp, count_wrong) / 28,05 (82 cặp, skip) | 24,39 (82 mẫu fixed có phán quyết) | **33** |
+| v3, gán idx 90 = vulnerable (trường hợp xấu nhất) | 43 / 21 / 40 / 62 / 0 | 26 | 4 | 22 | 26,51 | 25,30 | 33 |
+
+**Tiêu chí đăng ký trước:**
+
+| Tiêu chí | Ngưỡng | Kết quả | Đạt? |
+|---|---|---|---|
+| (1) P-C − P-R | ≥ 22 | 23, hoặc 22 nếu gán idx 90 = vulnerable | đạt |
+| (2) FP | ≤ 27 | 20 hoặc 21 | đạt |
+| (3) FN có candidate bị bác hết | ≤ 34 | 33 (idx 90 là vế fixed nên không ảnh hưởng) | đạt |
+
+Cả ba tiêu chí đạt với mọi cách gán idx 90, nên kết luận không phụ thuộc mẫu unknown.
+
+**Đo thêm (không dùng để quyết định):**
+- **McNemar mức mẫu, v3 vs `ctx_prefix`:** 11 / 7 mẫu (chỉ v3 đúng / chỉ đối chứng đúng), p ≈ 0,48; idx 90 bị loại. **Không có ý nghĩa thống kê.**
+- **Đổi so với `ctx_prefix`:**
+  - FN → TP: 17, 75, 119, 131, 135, 143, 145, 161;
+  - TP → FN: 21, 155, 159;
+  - TN → FP: 10, 18, 22, 142;
+  - FP → TN: 60, 130, 140.
+- **Idx 79** (ca minh họa cơ chế (a)) đã là TP ở cả `ctx_prefix` lẫn v3, nên không dùng làm bằng chứng cho v3.
+- **Chuyển trạng thái cặp** (`ctx_prefix` → v3):
+  - 7 cặp cả hai benign → P-C;
+  - 2 cặp cả hai vuln → P-C;
+  - mất 4 P-C: 1 → P-R, 1 → cả hai benign, 2 → cả hai vuln;
+  - 1 cặp cả hai vuln → P-R;
+  - 1 P-R → cả hai benign.
+  
+  Bảng đầy đủ ở `seven_claude_haiku_v3.compare.json`.
+- **Validator có dùng luật mới không:** tìm cụm "not necessary"/"unnecessary" trong output Validator (đếm thô theo cụm từ, chưa đọc tay hết) được 6 mẫu: 48, 49, 52, 131, 159, 161. Trong đó 131 và 161 nằm trong số FN → TP, còn 159 là TP → FN. Như vậy phần lớn thay đổi phán quyết **không** đi kèm câu nói rõ về tính "cần" của giả định. Không tách được bao nhiêu thay đổi do luật mới và bao nhiêu do dao động khi gọi lại Pruner + Validator.
+
+**Điều số liệu cho thấy:**
+- v3 đạt tiêu chí đăng ký trước. Mức tăng là 4 cặp so với đối chứng chính và 2 cặp so với lượt gốc, trong khi hai lượt đối chứng tự chúng đã chênh 2 cặp.
+- FPR gần như không đổi: FP 19 → 20.
+- Recall tăng từ 45,78 lên 51,81 (43/83).
+- Kết quả phù hợp với giả thuyết "luật contradicted quá chặt làm mất TP", nhưng một lượt với p ≈ 0,48 chưa đủ để loại khả năng đây là dao động. Muốn khẳng định cần thêm lượt lặp của cả v3 và đối chứng, hoặc một tập kiểm tra khác.
+- So với pilot v2 (cứu FN bằng cách thôi loại candidate, 11/12 cặp thành cả hai vulnerable), v3 giữ được khả năng phân biệt hai vế: số cặp cả hai vuln là 17 ở v3 và 17 ở đối chứng.

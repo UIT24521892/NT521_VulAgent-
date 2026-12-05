@@ -112,6 +112,14 @@ Căn cứ từ lượt Haiku trên SEVEN (tính từ `stage_counts` trong `predi
     
     Hơn CoT 2 cặp là mức tối đa có thể, nên kết quả B dù đạt cũng không đủ để khẳng định cải tiến có ý nghĩa thống kê.
   - *Giới hạn:* OR kết hợp hai cách gọi (VulAgent ~9,3 lời gọi/mẫu và CoT 1), không sửa bên trong pipeline. Chi phí suy luận vì vậy cao hơn VulAgent đơn lẻ khoảng 1 lời gọi/mẫu. B là phép kiểm tra phụ, có giá trị chủ yếu ở chỗ đánh đổi FPR/recall được báo trung thực; trọng tâm của tiêu chí 4 là A.
+- **Kết quả (2026-12-05).** Chi tiết ở [error_analysis §11](docs/error_analysis.md) và [report §6.4–6.5](docs/report.md).
+  - **A, v3: đạt cả ba tiêu chí.**
+    - P-C − P-R = 23, so với 19 của `ctx_prefix` và 21 của lượt gốc; nếu gán idx 90 (`unknown` sau 2 lần chạy lại) theo cách bất lợi nhất thì còn 22.
+    - FP 20, hoặc 21 với cách gán bất lợi đó.
+    - FN có candidate bị bác hết: 33.
+    - McNemar so với `ctx_prefix`: 11/7, p ≈ 0,48, **không có ý nghĩa thống kê**.
+    - Chi phí: 296 lời gọi, 2,04M token vào / 0,74M token ra.
+  - **B, OR trên PrimeVul: không đạt.** k = 3 nên P-C − P-R = 9 < 14, VPS 9,00, FPR 33,00. Kết quả độ nhạy với chính sách `unknown` cũng không đạt.
 - **Phương án thêm nếu còn thời gian:** dữ liệu mới (cặp vá CVE gần đây) — tốn công gán nhãn, làm sau.
 
 ### 0.3 Tiêu chí 1–2 (4đ)
