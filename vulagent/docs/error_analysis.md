@@ -342,7 +342,7 @@ Ghi chú:
 
 ## 11. Tiêu chí 4 — hai cải tiến sau pilot v2 (giao thức đăng ký trước ở commit `7060023`)
 
-Giao thức, tiêu chí và lệnh ở [PLAN §0.2](../PLAN.md). Commit `7060023` ghi giao thức trước khi có số của v3 và trước khi chấm OR trên PrimeVul. Commit chưa được push nên dấu thời gian chỉ là của git cục bộ. Cả hai phần đều đã được một model khác duyệt độc lập trước khi commit; phần B được sửa lại câu chữ theo bản duyệt đó, xem mục "mức mù" bên dưới.
+Giao thức, tiêu chí và lệnh ở [PLAN §0.2](../PLAN.md). Commit `7060023` ghi giao thức trước khi có số của v3 và trước khi chấm OR trên PrimeVul. Commit chưa được push nên dấu thời gian chỉ là của git cục bộ. Cả hai phần đều được một subagent model khác duyệt trước khi commit; phần B được sửa câu chữ theo bản duyệt, xem mục "mức mù" bên dưới. Repo không lưu dấu vết của lần duyệt này.
 
 ### a) B — OR(VulAgent, CoT) trên PrimeVul 100 cặp (0 đồng, **kết quả âm**)
 
@@ -374,18 +374,44 @@ python3 scripts/combine_predictions.py --gt data/primevul_subset100.jsonl --mcne
 - **Điều số liệu cho thấy:** trên SEVEN, OR hơn CoT 2 cặp (26 so với 24), trong mức dao động. Sang PrimeVul thì OR kém CoT 4 cặp. Thêm phán quyết vulnerable của VulAgent làm recall tăng 14 điểm so với CoT nhưng FPR cũng tăng 18 điểm, nên phân biệt hai vế cặp kém đi. Lợi thế của OR trên SEVEN không chuyển sang tập kiểm tra.
 - **Mức "mù".** Tập kiểm tra này **không mù**: bảng chéo VulAgent × CoT trên PrimeVul đã được commit từ trước (discussion §4, `discussion_counts.json`). Trước khi chấm, người duyệt đã suy ra kết quả chỉ còn phụ thuộc vào k. Vì vậy kết quả âm này chủ yếu xác nhận rằng cách kết hợp chọn trên SEVEN không tổng quát hóa, không phải một phép kiểm tra độc lập.
 
+**Chuyển trạng thái cặp trên PrimeVul** (giao thức B yêu cầu; tạo bằng `compare_runs.py --gt data/primevul_subset100.jsonl --base <nguồn> --run results/raw/primevul100_or_vulagent_cot`).
+
+| Từ → OR | So với VulAgent | So với CoT |
+|---|---:|---:|
+| P-C → P-C | 15 | 11 |
+| P-C → cả hai vuln | 2 | 5 |
+| P-R → P-R | 7 | 1 |
+| P-R → cả hai vuln | 4 | 2 |
+| cả hai benign → P-C | 3 | 7 |
+| cả hai benign → P-R | 1 | 8 |
+| cả hai benign → cả hai vuln | 0 | 5 |
+| cả hai benign → cả hai benign | 48 | 49 |
+| cả hai vuln → cả hai vuln | 18 | 12 |
+| thiếu (VulAgent `unknown`) → P-R / cả hai benign | 1 / 1 | — |
+
+So với CoT, OR được thêm 7 P-C nhưng mất 5 P-C vì vế fixed thành vulnerable, đồng thời sinh thêm 8 P-R.
+
+**Ghi chú về quá trình chọn.** PLAN §0.2 B chỉ ghi OR và AND. Trước commit `7060023`, trên SEVEN còn thử nhanh hai tổ hợp khác bằng script tạm ngoài git: OR(VulAgent, `ctx_prefix`) và đa số ba nguồn. Hai tổ hợp này không được chọn và không chấm trên PrimeVul. Vì B âm nên ghi chú này không đổi kết luận.
+
 ### b) A — Validator v3 trên SEVEN 166 mẫu (**đạt cả ba tiêu chí, chưa có ý nghĩa thống kê**)
 
-Chạy ngày 2026-12-05 (22:57–23:48), `claude-haiku-5-5`, trần 4096, effort `low`, commit `7060023`. Lệnh đúng như PLAN §0.2: `--reuse-prefix-from results/raw/seven_claude_haiku --validator-rule v3 --limit 166`. `run_meta.json` ghi các thông tin sau:
-- sha256 prompt Validator: gốc `74c2fc0e…`, v3 `34ddb33c…`;
-- sha256 hai file luật: `72263d76…`, `a51c7823…`;
-- `variant` là `validator_rule_v3` ở 166/166 dòng.
+Chạy ngày 2026-12-05 (22:57–23:48), `claude-haiku-5-5`, trần 4096, effort `low`, commit `7060023`. Lệnh đúng như PLAN §0.2: `--reuse-prefix-from results/raw/seven_claude_haiku --validator-rule v3 --limit 166`.
 
-**Unknown.** Lượt đầu ra 3 mẫu `unknown` (90, 129, 145), cả ba đều do output Validator không có `confirmed_issues`/`reported_issues`. Hai lần chạy lại đều bằng cùng lệnh với `--ids`, sau khi xóa dòng unknown khỏi `predictions.jsonl`:
+Nguồn ghi nhận của lượt này:
+- Lượt 166 mẫu ghi `run_meta` ở `run_meta_pass1.json`. `run_meta.json` hiện tại là của lần chạy lại cuối, chỉ có idx 90.
+- `run_meta` ghi sha256 prompt Validator: gốc `74c2fc0e…`, v3 `34ddb33c…`.
+- `run_meta` ghi sha256 hai luật là `72263d76…` và `a51c7823…`. Số này băm nội dung **đã bỏ xuống dòng ở cuối** (`run_pipeline.py`), nên `shasum -a 256` chạy trên file sẽ ra số khác: `934326c5…` và `f82a2a20…`.
+- `predictions.jsonl` ghi `provenance.variant = validator_rule_v3` ở 166/166 dòng.
+
+**Unknown.** Lượt đầu ra 3 mẫu `unknown` (90, 129, 145). Trong cả ba, lời gọi Validator dừng ở `stop_reason = max_tokens` (trần 4096): JSON bị cắt giữa chừng nên parser báo không có `confirmed_issues`/`reported_issues`. Hai lần chạy lại đều bằng cùng lệnh với `--ids`, sau khi xóa dòng unknown khỏi `predictions.jsonl`:
 - Lần 1: 129 và 145 ra phán quyết.
 - Lần 2: chỉ chạy idx 90, vẫn `unknown`.
 
-Bản ghi gốc được giữ ở `predictions_pass1.jsonl`, `traces_pass1/`, `run_meta_pass1.json`, cùng `*_pass2*` cho lần 1. Idx 90 là vế fixed của cặp (89, 90), và v3 đoán benign cho idx 89.
+Bản ghi gốc được giữ ở `predictions_pass1.jsonl`, `traces_pass1/`, `run_meta_pass1.json`, cùng `*_pass2*` cho lần 1. Idx 90 là vế fixed của cặp (89, 90), và v3 đoán benign cho idx 89. Idx 90 bị cắt ở `max_tokens` cả 3/3 lần, nên chạy lại với cùng trần khó ra kết quả.
+
+**Có thể là tác dụng phụ của v3** (đếm thô, chưa khẳng định): luật mới bắt Validator viết thêm.
+- Output Validator dài trung bình 3.040 ký tự ở v3, so với 2.868 ở `ctx_prefix`.
+- Ở lượt đầu, Validator bị cắt 3/144 lần ở v3, so với 1/144 ở `ctx_prefix`.
 
 **Chi phí.** 296 lời gọi API thật cho Pruner + Validator (288 + 6 + 2), 2.044.459 token vào, 743.293 token ra. Tổng token lấy từ `cost_totals` của ba `run_meta`. Trường `llm_calls` (1.540 + 29 + 10) cộng cả các lời gọi phát lại.
 
@@ -411,10 +437,15 @@ python3 scripts/compare_runs.py --gt "$D" --base results/raw/seven_claude_haiku_
 | (2) FP | ≤ 27 | 20 hoặc 21 | đạt |
 | (3) FN có candidate bị bác hết | ≤ 34 | 33 (idx 90 là vế fixed nên không ảnh hưởng) | đạt |
 
-Cả ba tiêu chí đạt với mọi cách gán idx 90, nên kết luận không phụ thuộc mẫu unknown.
+Sau hai lần chạy lại theo giao thức, cả ba tiêu chí đạt với mọi cách gán idx 90. Hai giới hạn của kết luận này:
+- **Trường hợp xấu nhất bằng đúng ngưỡng:** P-C − P-R = 22 so với ngưỡng ≥ 22. Idx 90 từng là FP ở lượt gốc.
+- **Kết luận phụ thuộc vào kết quả chạy lại:** với số của lượt đầu (`predictions_pass1.jsonl`, 3 mẫu unknown), chỉ 4/8 cách gán đạt cả ba tiêu chí. Kết luận "đạt" có được vì 129 và 145 đều ra vulnerable khi chạy lại. Hai cặp (129, 130) và (145, 146) nằm trong 9 cặp P-C mới.
 
 **Đo thêm (không dùng để quyết định):**
-- **McNemar mức mẫu, v3 vs `ctx_prefix`:** 11 / 7 mẫu (chỉ v3 đúng / chỉ đối chứng đúng), p ≈ 0,48; idx 90 bị loại. **Không có ý nghĩa thống kê.**
+- **McNemar mức mẫu (chỉ v3 đúng / chỉ đối chứng đúng). Không cặp nào có ý nghĩa thống kê:**
+  - v3 vs `ctx_prefix`: 11 / 7, p ≈ 0,48, loại idx 90.
+  - Như trên nhưng gán idx 90 = vulnerable: 11 / 8, p ≈ 0,65.
+  - v3 vs lượt gốc: 7 / 6, p = 1,0.
 - **Đổi so với `ctx_prefix`:**
   - FN → TP: 17, 75, 119, 131, 135, 143, 145, 161;
   - TP → FN: 21, 155, 159;
@@ -426,14 +457,24 @@ Cả ba tiêu chí đạt với mọi cách gán idx 90, nên kết luận khôn
   - 2 cặp cả hai vuln → P-C;
   - mất 4 P-C: 1 → P-R, 1 → cả hai benign, 2 → cả hai vuln;
   - 1 cặp cả hai vuln → P-R;
-  - 1 P-R → cả hai benign.
+  - 1 P-R → cả hai benign;
+  - 1 cặp cả hai benign → cả hai vuln: cặp (17, 18), cứu FN 17 nhưng 18 thành FP, đúng kiểu thất bại của v2;
+  - 1 cặp cả hai benign → thiếu: cặp (89, 90).
+
+  Tổng cộng 17 cặp đổi trạng thái. Số cặp cả hai vuln là 17 ở cả hai lượt, nhưng không phải cùng các cặp: 3 cặp chuyển vào và 3 cặp chuyển ra.
   
   Bảng đầy đủ ở `seven_claude_haiku_v3.compare.json`.
-- **Validator có dùng luật mới không:** tìm cụm "not necessary"/"unnecessary" trong output Validator (đếm thô theo cụm từ, chưa đọc tay hết) được 6 mẫu: 48, 49, 52, 131, 159, 161. Trong đó 131 và 161 nằm trong số FN → TP, còn 159 là TP → FN. Như vậy phần lớn thay đổi phán quyết **không** đi kèm câu nói rõ về tính "cần" của giả định. Không tách được bao nhiêu thay đổi do luật mới và bao nhiêu do dao động khi gọi lại Pruner + Validator.
+- **Validator có dùng luật mới không** (đếm chuỗi, chưa đọc tay hết; giao thức yêu cầu đếm theo issue, ở đây đếm theo mẫu):
+  - *Luật được nhắc tới rộng rãi.* 62/144 output Validator v3 có "necessar*", so với 1/144 ở đối chứng. Phần lớn là để khẳng định giả định là cần.
+  - *Cụm "not necessary"/"unnecessary"* (regex trong `compare_runs.py`) xuất hiện ở 6 mẫu: 48, 49, 52, 131, 159, 161. Đây là cận dưới; regex rộng hơn ("not required/needed", "does not depend on"…) ra 11 mẫu.
+  - *Chỉ idx 131 rõ ràng theo đúng ý luật mới*: giả định bị bác nhưng không cần, nên giữ đường kích hoạt.
+  - *Ít nhất nửa số FN được cứu không quy được trực tiếp cho luật mới.* Ở 4/8 mẫu FN → TP (75, 119, 143, 145), output Pruner không có chữ "contradict" ở cả hai lượt, nên luật mới không có gì để tác động. Pruner của 143 và 145 cũng bị cắt.
+  - *Hai lượt khác nhau ngay từ Pruner.* Output Pruner chỉ trùng giữa v3 và đối chứng ở 4/144 mẫu.
+  - Vì vậy không tách được bao nhiêu thay đổi do luật mới và bao nhiêu do dao động khi gọi lại Pruner + Validator.
 
 **Điều số liệu cho thấy:**
 - v3 đạt tiêu chí đăng ký trước. Mức tăng là 4 cặp so với đối chứng chính và 2 cặp so với lượt gốc, trong khi hai lượt đối chứng tự chúng đã chênh 2 cặp.
 - FPR gần như không đổi: FP 19 → 20.
 - Recall tăng từ 45,78 lên 51,81 (43/83).
-- Kết quả phù hợp với giả thuyết "luật contradicted quá chặt làm mất TP", nhưng một lượt với p ≈ 0,48 chưa đủ để loại khả năng đây là dao động. Muốn khẳng định cần thêm lượt lặp của cả v3 và đối chứng, hoặc một tập kiểm tra khác.
+- Kết quả không mâu thuẫn với giả thuyết "luật contradicted quá chặt làm mất TP". Tuy vậy, một lượt với p ≈ 0,48, đối chứng chạy trước 11 ngày, và ít nhất nửa số FN được cứu không liên quan tới luật, nên chưa đủ để loại khả năng đây là dao động. Muốn khẳng định cần thêm lượt lặp của cả v3 và đối chứng, hoặc một tập kiểm tra khác.
 - So với pilot v2 (cứu FN bằng cách thôi loại candidate, 11/12 cặp thành cả hai vulnerable), v3 giữ được khả năng phân biệt hai vế: số cặp cả hai vuln là 17 ở v3 và 17 ở đối chứng.

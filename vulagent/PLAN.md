@@ -114,7 +114,7 @@ Căn cứ từ lượt Haiku trên SEVEN (tính từ `stage_counts` trong `predi
   - *Giới hạn:* OR kết hợp hai cách gọi (VulAgent ~9,3 lời gọi/mẫu và CoT 1), không sửa bên trong pipeline. Chi phí suy luận vì vậy cao hơn VulAgent đơn lẻ khoảng 1 lời gọi/mẫu. B là phép kiểm tra phụ, có giá trị chủ yếu ở chỗ đánh đổi FPR/recall được báo trung thực; trọng tâm của tiêu chí 4 là A.
 - **Kết quả (2026-12-05).** Chi tiết ở [error_analysis §11](docs/error_analysis.md) và [report §6.4–6.5](docs/report.md).
   - **A, v3: đạt cả ba tiêu chí.**
-    - P-C − P-R = 23, so với 19 của `ctx_prefix` và 21 của lượt gốc; nếu gán idx 90 (`unknown` sau 2 lần chạy lại) theo cách bất lợi nhất thì còn 22.
+    - P-C − P-R = 23, so với 19 của `ctx_prefix` và 21 của lượt gốc. Nếu gán idx 90 (`unknown` sau 2 lần chạy lại, Validator bị cắt ở `max_tokens`) theo cách bất lợi nhất thì còn 22, bằng đúng ngưỡng. Với số của lượt đầu, chỉ 4/8 cách gán ba mẫu unknown đạt.
     - FP 20, hoặc 21 với cách gán bất lợi đó.
     - FN có candidate bị bác hết: 33.
     - McNemar so với `ctx_prefix`: 11/7, p ≈ 0,48, **không có ý nghĩa thống kê**.

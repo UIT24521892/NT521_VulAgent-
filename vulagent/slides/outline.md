@@ -209,7 +209,7 @@ Nguồn: `results/tables/discussion_counts.json` (`tokens`, `primevul.pruner_cut
 - Đã tính lại byte-to-byte các bảng chính; bảng ở `results/tables/`, prompt băm sha256, `experiment_manifest.yaml`
 - Kết luận 1: số công bố tái tạo được (SVEN Qwen3 khớp; RQ5 17/18 số); còn lệch chưa giải thích: FPR PrimeVul Qwen3 43,42 so với 40,15
 - Kết luận 2: với Haiku, VulAgent không hơn CoT (SEVEN VPS 25,30 so với 28,92; PrimeVul 6,12 so với 13,00) và đắt gấp 9–12 lần
-- Kết luận 3: cải tiến v2 là kết quả âm; hướng tiếp: ablation bỏ Pruner/Validator, lượt 2–3
+- Kết luận 3: cải tiến v2 âm. Validator v3 đổi một luật: P-C − P-R 23 so với 19, đạt tiêu chí đăng ký trước nhưng McNemar p ≈ 0,48. OR(VulAgent, CoT) âm trên PrimeVul. Hướng tiếp: lặp lượt v3 và đối chứng, ablation, lượt 2–3
 
 **Hình:** hộp lệnh một dòng tạo lại bảng; ba ô kết luận.
 **Lời thoại:** Nhóm chạy lại các RQ của bài ở mức có thay thế khai báo (model khác, một lượt, PrimeVul tập con, RQ2 chỉ thêm một backend) và đưa ra kết quả trung thực kể cả khi âm. Với Haiku, giá trị của VulAgent nằm ở tính giải thích được hơn là ở metric. Phần chưa làm là ablation ACL và các lượt lặp.

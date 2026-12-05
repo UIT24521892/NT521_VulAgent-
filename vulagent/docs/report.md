@@ -11,7 +11,7 @@
 - **Kết quả chính (SEVEN 83 cặp, Haiku, 1 lượt).** VulAgent: P-C 28,92 · P-R 3,61 · VPS 25,30 · FPR 24,10. Baseline CoT cùng model, cùng 166 ID: VPS 28,92. Chênh 3,6 điểm VPS (3 cặp) cùng cỡ với dao động đo được giữa hai lượt cùng cấu hình (2,4 điểm, mới một phép đo) và kiểm định theo mẫu không phân biệt được (p ≈ 0,76). **Với Haiku, VulAgent không hơn CoT**, trong khi tốn khoảng 9–13 lần token. Trên PrimeVul 100 cặp: VulAgent VPS 6,12 so với CoT 13,00 (p ≈ 0,28).
 - **Kiểm chứng số công bố.** Từ output Qwen3 do tác giả công bố, nhóm tính lại đủ 6 cột SEVEN và P-C/P-R/VPS của PrimeVul; ba dòng RQ5 oracle-CWE khớp 17/18 số (VPS của VulAgent: in 22,98, số đếm cho 22,89).
 - **Điểm yếu thấy từ trace.** 28/42 FN trên SEVEN là lỗ hổng đã được phát hiện đúng CWE rồi bị khâu kiểm chứng loại (luật *Special Cases*, thiếu bằng chứng bị coi như bị bác, Pruner tự xóa issue). Output Pruner bị cắt ở `max_tokens`: 73/186 trên PrimeVul, 37–41/144 trên SEVEN.
-- **Cải tiến (tiêu chí 4)** gồm ba bước, có giao thức ghi trong git trước khi chạy (mục 6):
+- **Cải tiến (tiêu chí 4)** gồm ba bước (mục 6). Giao thức ghi vào git trước khi chạy chỉ áp dụng cho bước (2) và việc chấm PrimeVul ở bước (3); ngưỡng của pilot v2 vào git sau khi pilot chạy xong (mục 6.2):
   - (1) Kiểm chứng tĩnh v2, pilot 56 mẫu: cứu 26/28 FN nhưng làm 19/28 TN thành FP. **Âm**, dừng trước lượt đầy đủ.
   - (2) **Validator v3**: chỉ đổi một luật (giả định bị bác chỉ làm hỏng đường kích hoạt khi là điều kiện cần), chạy đủ 166 mẫu SEVEN. **Đạt cả ba tiêu chí đăng ký trước**: P-C − P-R 23 so với 19 của đối chứng, FP 20 so với 19, recall 51,81 so với 45,78. Mức tăng chưa có ý nghĩa thống kê (McNemar p ≈ 0,48) và cùng cỡ dao động giữa hai lượt đối chứng.
   - (3) Kết hợp OR(VulAgent, CoT), chọn trên SEVEN, kiểm tra trên PrimeVul 100 cặp: VPS 9,00, kém CoT (13,00). **Âm**; tập kiểm tra không mù.
@@ -343,7 +343,7 @@ V2 trùng quy tắc "giữ mọi candidate" ở **54/56 mẫu** (hai mẫu khác
 
 ### 6.4 Validator v3: chỉ đổi luật "contradicted" (SEVEN, 166 mẫu)
 
-**Thiết kế.** Giao thức, lệnh và ngưỡng được commit ở `7060023` **trước khi** chạy. Một model khác đã duyệt độc lập trước khi commit.
+**Thiết kế.** Giao thức, lệnh và ngưỡng được commit ở `7060023` **trước khi** chạy. Commit chưa push nên mốc thời gian chỉ theo git cục bộ. Một subagent model khác duyệt trước khi commit; repo không lưu dấu vết của lần duyệt.
 
 - *Thay đổi.* Luật *Special Cases* gốc ("giả định bị `contradicted` → bác cả đường") được thay bằng: chỉ bác khi giả định đó là **điều kiện cần** để kích hoạt; nếu không thì xét theo các tiêu chí còn lại ([prompts_v3/](../prompts_v3/)). Prompt dựng lúc chạy bằng cách thay đúng một lần chuỗi cũ trong prompt gốc. 14 prompt còn lại giữ nguyên byte.
 - *Cách chạy.* Phần đầu (MetaAgent → TriggerPlanner) phát lại từ trace của lượt gốc. Chỉ Pruner và Validator gọi API.
@@ -358,13 +358,14 @@ V2 trùng quy tắc "giữ mọi candidate" ở **54/56 mẫu** (hai mẫu khác
 | Lượt gốc | 24 | 3 | 21 | 25,30 | 24,10 | 49,40 | 35 |
 | **v3** | **26** | 3 | **23** | **27,71** | 24,39 | 51,81 | **33** |
 
-- **Đạt cả ba tiêu chí**, kể cả khi gán mẫu duy nhất còn `unknown` (idx 90, vế fixed) theo cách bất lợi nhất: P-C − P-R = 22, FP = 21.
-- **Không có ý nghĩa thống kê.** McNemar mức mẫu so với đối chứng: 11 / 7, p ≈ 0,48. Mức tăng 4 cặp so với đối chứng chính, 2 cặp so với lượt gốc, trong khi hai lượt đối chứng đã chênh nhau 2 cặp.
-- **Khác v2, v3 không làm mất khả năng phân biệt cặp.** Số cặp cả hai vulnerable vẫn là 17, FPR gần như giữ nguyên.
-- **Chưa tách được hiệu ứng của luật mới khỏi dao động khi gọi lại.** Chỉ 6 output Validator nói rõ giả định bị bác là "không cần".
+- **Đạt cả ba tiêu chí** sau 2 lần chạy lại theo giao thức, với mọi cách gán mẫu duy nhất còn `unknown` (idx 90, vế fixed). Cách gán bất lợi nhất cho P-C − P-R = 22, bằng đúng ngưỡng.
+- **Kết luận phụ thuộc vào kết quả chạy lại.** Ở lượt đầu, 3 mẫu unknown do Validator bị cắt ở `max_tokens`, và chỉ 4/8 cách gán đạt.
+- **Không có ý nghĩa thống kê.** McNemar mức mẫu: so với đối chứng 11 / 7, p ≈ 0,48; so với lượt gốc 7 / 6, p = 1,0. Mức tăng 4 cặp so với đối chứng chính, 2 cặp so với lượt gốc, trong khi hai lượt đối chứng đã chênh nhau 2 cặp.
+- **Không thấy v3 làm mất khả năng phân biệt cặp như v2.** Số cặp cả hai vulnerable vẫn là 17 (3 cặp vào, 3 cặp ra), FPR gần như giữ nguyên.
+- **Chưa tách được hiệu ứng của luật mới khỏi dao động khi gọi lại.** Đếm chuỗi thô, chỉ idx 131 rõ ràng giữ đường vì giả định bị bác "không cần". Ở 4/8 mẫu được cứu, Pruner không đánh dấu giả định nào bị bác. Output Pruner chỉ trùng nhau giữa hai lượt ở 4/144 mẫu.
 - **Chi phí:** 296 lời gọi, 2,04M token vào, 0,74M token ra.
 
-**Kết luận v3.** Đây là cải tiến có đối chứng cùng model, cùng ID, có tiêu chí ghi trước, và đạt tiêu chí. Bằng chứng còn yếu: 1 lượt, p ≈ 0,48, cùng benchmark đã dùng để tìm ra lỗi. Báo cáo trình bày v3 là **"cải thiện nhỏ, phù hợp giả thuyết, chưa khẳng định"**.
+**Kết luận v3.** Đây là cải tiến có đối chứng cùng model, cùng ID, có tiêu chí ghi trước, và đạt tiêu chí. Bằng chứng còn yếu: 1 lượt, p ≈ 0,48, đối chứng chạy trước v3 11 ngày (không kiểm được model phía máy chủ có đổi không), cùng benchmark đã dùng để tìm ra lỗi. Báo cáo trình bày v3 là **"cải thiện nhỏ, phù hợp giả thuyết, chưa khẳng định"**.
 
 ### 6.5 Kết hợp OR(VulAgent, CoT): chọn trên SEVEN, kiểm tra trên PrimeVul (0 đồng)
 
@@ -376,10 +377,10 @@ Trên SEVEN, OR cho P-C − P-R = 26, so với 21 của VulAgent và 24 của Co
 | CoT | 13 | 13,00 | 15,00 | 28,00 |
 | OR | 9 | 9,00 | 33,00 | 42,00 |
 
-- **Không đạt** tiêu chí ≥ 14. OR tăng recall nhưng FPR tăng nhiều hơn.
+- **Không đạt** tiêu chí ≥ 14. So với CoT, OR tăng recall 14 điểm nhưng FPR tăng 18 điểm. So với VulAgent, cả hai đều tăng ít hơn: recall +6,29, FPR +2,70.
 - Tập kiểm tra **không mù**: bảng chéo VulAgent × CoT trên PrimeVul đã được commit từ trước. Kết quả âm này chỉ cho thấy cách kết hợp chọn trên SEVEN không chuyển sang PrimeVul.
 
-Hướng còn lại, chưa làm: lặp lượt v3 và đối chứng để đo phương sai; chạy v3 trên PrimeVul; nâng trần Pruner và lưu `stop_reason` ([error_analysis §5](error_analysis.md)).
+Hướng còn lại, chưa làm: lặp lượt v3 và đối chứng để đo phương sai; chạy v3 trên PrimeVul; nâng trần Pruner **và Validator** (idx 90 bị cắt cả 3 lần ở 4096) ([error_analysis §5](error_analysis.md)).
 
 ## 7. Biện luận
 
@@ -456,16 +457,16 @@ Kịch bản ở [demo_script.md](demo_script.md) (T4, bản nháp 2026-12-04; v
 |---|---|
 | Repo gốc | `https://github.com/HotFrom/VulAgent`, commit `065467c5130c25addb312da69d7238582c8c93b2`, clone vào `vulagent/upstream/VulAgent` (gitignore); trên Windows clone với `-c core.autocrlf=false` |
 | Python | ≥ 3.10; phần offline chỉ dùng thư viện chuẩn; thư viện `anthropic` chỉ cần khi chạy `--backend api --provider anthropic` (`openai` khi `--provider dashscope`) |
-| Commit lúc soạn báo cáo | `94fa1a7` (`main`) `[CHƯA CHỐT: commit nộp bài]` |
+| Commit lúc soạn báo cáo | `94fa1a7` (`main`); lượt v3 chạy ở `7060023`, kết quả ghi ở `72cb6bd` (nhánh `vulagent-tc4-v3-or`) `[CHƯA CHỐT: commit nộp bài]` |
 | Commit của từng lượt chạy | RQ3 không context `3b4a4d1`; RQ3 tách biến `59039d3`; CoT + PrimeVul `fc236cb`; kết quả phụ 16.000 token `daa262b`; pilot v2 và kết quả: `adda312` (theo [error_analysis](error_analysis.md) và [review_rq3_pilot](review_rq3_pilot.md)); lượt SEVEN gốc: `[CHƯA CHỐT: commit mã của lượt 2026-11-24; run_meta.json không ghi commit]` |
-| Dữ liệu thô | `results/raw/` bị gitignore; chia sẻ qua `vulagent_raw_2026-12-01.zip`, sha256 `444BC96AE08147C8AB4DCAF46E405082FF26D73394A7290950B4F9E9058C337E` ([review_rq3_pilot](review_rq3_pilot.md)) |
+| Dữ liệu thô | `results/raw/` bị gitignore; chia sẻ qua `vulagent_raw_2026-12-01.zip`, sha256 `444BC96AE08147C8AB4DCAF46E405082FF26D73394A7290950B4F9E9058C337E` ([review_rq3_pilot](review_rq3_pilot.md)). Zip này lập ngày 2026-12-01, trước lượt v3 và OR, nên chưa có `seven_claude_haiku_v3/`, `seven_or_vulagent_cot/`, `primevul100_or_vulagent_cot/`: `[CHƯA CHỐT: zip bổ sung]` |
 | API key | Đọc từ biến môi trường / `.env` (mẫu [.env.example](../.env.example)), không commit |
 
-### 8.2 Lệnh (không tốn phí)
+### 8.2 Lệnh (không tốn phí; lệnh gọi API ở 8.3)
 
 ```bash
 cd vulagent
-python3 -m unittest discover -s tests          # 112 test ở commit 94fa1a7, offline (review T6 ở commit dc775e5 ghi 87)
+python3 -m unittest discover -s tests          # 131 test ở commit 72cb6bd (112 ở 94fa1a7), offline
 U=upstream/VulAgent
 D="$U/Quickly reproduce the experiment/seven_test_with_idx_context_cleaned.jsonl"
 # kiểm chứng số công bố (replay output Qwen3, 0 đồng)
@@ -483,9 +484,7 @@ python3 scripts/convert_rq5_published.py
 python3 scripts/compare_verification.py --gt "$D" --baseline results/raw/seven_claude_haiku \
     --run results/raw/seven_claude_haiku_verification_v2_pilot --pilot --out results/tables/seven_claude_haiku_verification_v2_pilot.json
 python3 scripts/analyze_discussion.py review
-# Tiêu chí 4: Validator v3 (gọi API, ~290 lời gọi) và chấm so với đối chứng ctx_prefix
-python3 scripts/run_pipeline.py --data "$D" --out results/raw/seven_claude_haiku_v3 --backend api --provider anthropic \
-    --reuse-prefix-from results/raw/seven_claude_haiku --validator-rule v3 --limit 166 --confirm-paid
+# Tiêu chí 4: chấm Validator v3 so với đối chứng ctx_prefix (lượt chạy ở 8.3)
 python3 scripts/metrics.py --gt "$D" --pred results/raw/seven_claude_haiku_v3/predictions.jsonl --out results/tables/seven_claude_haiku_v3
 python3 scripts/compare_runs.py --gt "$D" --base results/raw/seven_claude_haiku_ctx_prefix --run results/raw/seven_claude_haiku_v3 \
     --extra-base results/raw/seven_claude_haiku --out results/tables/seven_claude_haiku_v3.compare.json
@@ -499,6 +498,9 @@ Các lệnh đầy đủ cho từng bảng ở [error_analysis](error_analysis.m
 ### 8.3 Lệnh chạy model thật (tốn phí; chỉ chạy sau khi nhóm duyệt)
 
 ```bash
+# Tiêu chí 4: Validator v3, SEVEN 166 mẫu (~290 lời gọi Pruner + Validator, khoảng 2M token vào / 0,7M ra)
+python3 scripts/run_pipeline.py --data "$D" --out results/raw/seven_claude_haiku_v3 --backend api --provider anthropic \
+    --reuse-prefix-from results/raw/seven_claude_haiku --validator-rule v3 --limit 166 --confirm-paid
 python3 scripts/run_pipeline.py --data "$D" --out results/raw/<tên> \
     --backend api --provider anthropic --confirm-paid --limit 166     # VulAgent, SEVEN
 python3 scripts/run_pipeline.py --mode cot --data "$D" --out results/raw/<tên> \
