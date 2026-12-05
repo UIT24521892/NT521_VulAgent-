@@ -39,6 +39,79 @@ Căn cứ từ lượt Haiku trên SEVEN (tính từ `stage_counts` trong `predi
 - **Đánh giá đủ 166 mẫu.** Chỉ mở rộng khi pilot đạt và đã duyệt ngân sách lượt đầy đủ. So với mốc VPS 25,30%, FPR 24,10%, 35 FN có candidate bị bác hết. Đạt khi VPS tăng, số FN có candidate bị bác hết giảm và FPR tăng tối đa 10 điểm phần trăm. Báo kết quả âm khi đủ dữ liệu và không đạt ngưỡng, hoặc chưa kết luận khi còn `unknown` hay thiếu mẫu.
 - **Giới hạn đối chứng.** V2 dùng lại candidate đã lưu và dùng nhận xét tĩnh thay cho báo cáo TriggerPlanner gốc. So sánh đo hiệu ứng của cả thiết kế kiểm chứng trên cùng candidate. Không quy thay đổi chỉ cho từng luật prompt hay trần token. Pilot lấy mẫu theo lỗi đã thấy và lượt đầy đủ vẫn dùng cùng benchmark đã phân tích.
 - **Kết quả pilot (2026-11-24).** Haiku chấm đủ 56/56 mẫu, cứu 26/28 FN và đổi 19/28 TN thành FP. Ngưỡng đã khóa là tối đa 2 TN chuyển sai, nên pilot cho kết quả âm và dừng trước lượt 166 mẫu. Đối chiếu hậu nghiệm cho thấy v2 trùng quy tắc giữ mọi candidate ở 54/56 mẫu và cả 12 cặp đủ hai vế. Pruner ghi `end_turn` ở cả 47 lần gọi. Tổng lượt pilot là 94 lời gọi, 327.491 token vào và 91.173 token ra. [Bảng kết quả pilot](results/tables/seven_claude_haiku_verification_v2_pilot.json) · [Phân tích theo cặp](docs/error_analysis.md#5-hệ-quả-cho-biện-luận-và-cho-phần-cải-tiến)
+- **Giao thức đăng ký trước cho hai cải tiến tiếp theo (ghi 2026-12-05, commit trước khi có bất kỳ số nào của v3 và trước khi kết hợp dự đoán trên PrimeVul).** Bài học từ pilot v2: nới khâu kiểm chứng cả gói thì cứu FN nhưng mất khả năng phân biệt hai vế cặp (11/12 cặp thành cả hai vulnerable). Vì vậy v3 chỉ đổi **một luật**, và cải tiến B không đụng tới khâu kiểm chứng.
+
+  **A — v3: luật "contradicted" chỉ áp dụng cho giả định cần (SEVEN, đủ 166 mẫu).**
+  - *Thay đổi duy nhất:* dòng *Special Cases* của prompt FinalValidator gốc ("giả định bị `contradicted` → bác cả đường") được thay bằng luật ở [prompts_v3/special_cases_v3.txt](prompts_v3/special_cases_v3.txt), gồm ba ý thuộc cùng thay đổi đã đăng ký:
+    - chỉ bác khi giả định bị bác là điều kiện cần để kích hoạt;
+    - nếu vẫn kích hoạt được khi bỏ giả định đó thì xét theo các tiêu chí còn lại;
+    - nêu giả định và tính "cần" trong "Reason for judgment".
+    
+    Prompt được dựng lúc chạy bằng cách thay đúng một lần chuỗi cũ ([special_cases_old.txt](prompts_v3/special_cases_old.txt)) trong prompt gốc; prompt gốc không được chép vào repo. sha256 prompt Validator: gốc `74c2fc0e…06b0`, v3 `34ddb33c…d446`. Thay đổi nhắm cơ chế (a) ở [error_analysis §3](docs/error_analysis.md) (idx 79); không sửa cơ chế (b), (c), trần token hay prompt Pruner.
+  - *Lệnh:*
+    ```
+    run_pipeline.py --data "<SEVEN context>" --out results/raw/seven_claude_haiku_v3 --backend api --provider anthropic \
+      --reuse-prefix-from results/raw/seven_claude_haiku --validator-rule v3 --limit 166 --confirm-paid
+    ```
+    Lệnh chạy trên cả 166 mẫu SEVEN có context với `claude-haiku-5-5`, trần 4096 và effort `low` như lượt đối chứng. Lượt đối chứng có cùng cờ, chỉ khác `--out`, `--validator-rule` và việc chạy chia 6 phần bằng `--ids`. Chỉ Pruner và Validator gọi API thật; MetaAgent → TriggerPlanner phát lại từ trace của lượt gốc. Giả lập offline cho thấy 144/144 prompt Pruner trùng hash với lượt đối chứng, còn 144/144 prompt Validator chỉ khác ở dòng luật.
+  - *Đối chứng:*
+    - *Chính:* `seven_claude_haiku_ctx_prefix`. Cùng phần đầu phát lại, Pruner gọi lại, prompt Validator gốc: P-C 21, P-R 2, P-C − P-R = 19 (VPS 22,89); FP 19/83 (FPR 22,89); 38 FN có candidate bị bác hết.
+    - *Phụ:* lượt gốc `seven_claude_haiku`: P-C − P-R = 21 (VPS 25,30); FP 20/83; 35 FN có candidate bị bác hết.
+    - Hai lượt chỉ khác nhau ở lần gọi lại Pruner + Validator. Đây là hai lượt đối chứng đã có (n = 2), chưa phải ước lượng phương sai.
+    - Ở cả hai lượt, 7 FN không có candidate do phần đầu cố định. "FN có candidate bị bác hết" = mẫu target 1, pred 0 và `stage_counts.candidates > 0`.
+  - *Tiêu chí thành công (cả ba, viết bằng số đếm trên 83 cặp / 166 mẫu):*
+    1. P-C − P-R **≥ 22**, tức vượt cả hai lượt đối chứng;
+    2. FP **≤ 27** trên 83 mẫu fixed, tức FPR không vượt `ctx_prefix` quá 10 điểm phần trăm;
+    3. số FN có candidate bị bác hết **≤ 34**, tức thấp hơn cả hai lượt đối chứng.
+    
+    Báo thêm nhưng không dùng để quyết định:
+    - McNemar chính xác hai phía (đúng/sai mức mẫu) v3 vs `ctx_prefix`;
+    - bảng chuyển trạng thái từng cặp;
+    - số issue có "Reason for judgment" ghi giả định bị bác là không cần.
+    
+    Đạt tiêu chí không đồng nghĩa khác biệt có ý nghĩa thống kê; chỉ nói vậy khi p < 0,05.
+  - *Unknown:* mẫu `unknown` được chạy lại tối đa 2 lần bằng cùng lệnh, có `--validator-rule v3` và `--ids`, sau khi xóa dòng đó (như các lượt trước). Nếu vẫn còn `unknown`, xét mọi cách gán các mẫu đó: cùng một kết luận thì báo kết luận đó, nếu không thì "chưa kết luận". Sau khi chạy, kiểm tra 166/166 dòng có `provenance.variant == "validator_rule_v3"`.
+  - *Ngân sách đã duyệt (2026-12-05):* ước 288 lời gọi, ~2,0M token vào, ~0,7M token ra (theo lượt `ctx_prefix`, error_analysis §8). Vượt 1,5 lần ước lượng thì dừng và hỏi lại.
+  - *Giới hạn:*
+    - Benchmark này cũng là nơi tìm ra cơ chế (a), nên không phải tập kiểm tra độc lập.
+    - Chỉ có 1 lượt.
+    - Đối chứng chạy 2026-11-24, v3 chạy sau khoảng 11 ngày; không kiểm được phía máy chủ rằng `claude-haiku-5-5` vẫn là cùng một bản.
+
+  **B — kết hợp OR(VulAgent, CoT): chọn trên SEVEN, kiểm tra trên PrimeVul 100 cặp (0 đồng).**
+  - *Quy tắc:* mẫu là `vulnerable` nếu VulAgent **hoặc** CoT (cùng `claude-haiku-5-5`, cùng ID) đoán vulnerable. Trên SEVEN (tập phát triển) đã thử hai quy tắc:
+
+    | Quy tắc | P-C − P-R | VPS | FPR |
+    |---|---|---|---|
+    | OR | 26 (P-C 29, P-R 3) | 31,33 | 30,12 |
+    | AND | 19 | 22,89 | 9,64 |
+    | VulAgent | 21 | 25,30 | 24,10 |
+    | CoT | 24 | 28,92 | 15,66 |
+
+    Với hai nguồn thì bỏ phiếu đa số không xác định, nên không thử. Nhóm chọn OR. OR hơn CoT 2 cặp, nhỏ hơn dao động 2 cặp (2,4 điểm VPS) giữa hai lượt VulAgent cùng điều kiện ở error_analysis §8. McNemar trên SEVEN: OR vs VulAgent 10/5, p = 0,302; OR vs CoT 14/12, p = 0,845. Như vậy ngay trên tập phát triển chưa có bằng chứng thống kê.
+  - *Tập kiểm tra và lệnh:* PrimeVul tập con 100 cặp ([danh sách](configs/primevul_subset100_pairs.txt)), dùng lượt chính `primevul100_claude_haiku` (không dùng lượt phụ trần 16k) và `primevul100_claude_haiku_cot`.
+    ```
+    python3 scripts/combine_predictions.py --a results/raw/primevul100_claude_haiku/predictions.jsonl \
+      --b results/raw/primevul100_claude_haiku_cot/predictions.jsonl --rule or --unknown-policy fallback \
+      --out-dir results/raw/primevul100_or_vulagent_cot
+    python3 scripts/metrics.py --gt data/primevul_subset100.jsonl --pred results/raw/primevul100_or_vulagent_cot/predictions.jsonl \
+      --out results/tables/primevul100_or_vulagent_cot
+    python3 scripts/combine_predictions.py --gt data/primevul_subset100.jsonl --mcnemar <OR> <VulAgent>   # và <OR> <CoT>
+    ```
+    Kết luận chỉ dựa trên chế độ `fallback`: 3 mẫu VulAgent `unknown` (194963, 210692, 217569) lấy theo CoT, nên đủ 100 cặp và skip = count_wrong. Độ nhạy (`--unknown-policy unknown`) báo cả skip (98 cặp) lẫn count_wrong (100 cặp), không dùng để quyết định; nếu trái chiều thì ghi "phụ thuộc cách xử lý 3 mẫu unknown".
+  - *Mốc:* VulAgent P-C − P-R = 6 (VPS 6,12 trên 98 cặp; 6,00 nếu tính trên 100 cặp), FPR 30,30; CoT P-C − P-R = 13 (VPS 13,00), FPR 15,00.
+  - *Mức "mù": tập này KHÔNG mù.* Kết quả OR gần như đã xác định từ số đã commit. Cụ thể:
+    - Nhóm đã biết số riêng lẻ (error_analysis §9b) và đã commit bảng chéo VulAgent × CoT trên PrimeVul: 42/197 mẫu khác phán quyết, chia 32/10; danh sách idx ở `results/tables/discussion_counts.json`.
+    - Nhóm đã đọc tay 10 ca bất đồng (discussion §4).
+    - Từ các số đó, người duyệt suy ra mà không cần chấm OR: CoT đoán benign cả 3 mẫu VulAgent unknown. OR có đúng 75 mẫu vulnerable: TP = 35 + (10 − k), FP = 30 + k, với k là số mẫu fixed trong 10 mẫu VulAgent = benign / CoT = vulnerable. Suy ra FPR = (30 + k)% ≤ 40% và P-C − P-R = 15 − 2k (k = 0..10).
+    - Điều chưa làm trước commit này: tra nhãn 10 mẫu đó và chấm OR.
+    - Cam kết chỉ kiểm chứng được qua thời điểm commit.
+  - *Tiêu chí thành công:* P-C − P-R của OR trên 100 cặp **≥ 14**, tức vượt CoT. Theo suy luận trên, tiêu chí này tương đương k = 0, và khi đó VPS = 15,00, FPR = 30,00. Ràng buộc FPR (≤ 40,30%, tức không vượt VulAgent quá 10 điểm) luôn đạt nên không phải phép thử. Báo thêm:
+    - FPR của OR so với CoT (15,00);
+    - McNemar OR vs CoT và OR vs VulAgent (mẫu `unknown` ở một bên bị loại, có ghi số mẫu bị loại);
+    - bảng chuyển trạng thái từng cặp.
+    
+    Hơn CoT 2 cặp là mức tối đa có thể, nên kết quả B dù đạt cũng không đủ để khẳng định cải tiến có ý nghĩa thống kê.
+  - *Giới hạn:* OR kết hợp hai cách gọi (VulAgent ~9,3 lời gọi/mẫu và CoT 1), không sửa bên trong pipeline. Chi phí suy luận vì vậy cao hơn VulAgent đơn lẻ khoảng 1 lời gọi/mẫu. B là phép kiểm tra phụ, có giá trị chủ yếu ở chỗ đánh đổi FPR/recall được báo trung thực; trọng tâm của tiêu chí 4 là A.
 - **Phương án thêm nếu còn thời gian:** dữ liệu mới (cặp vá CVE gần đây) — tốn công gán nhãn, làm sau.
 
 ### 0.3 Tiêu chí 1–2 (4đ)

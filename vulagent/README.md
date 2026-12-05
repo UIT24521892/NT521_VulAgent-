@@ -96,6 +96,14 @@ python3 scripts/run_pipeline.py --mode vultrial-oracle --data "$R/test_with_idx_
 
 Chấm như các lượt khác: `python3 scripts/metrics.py --gt "$R/test_with_idx_context_cleaned.jsonl" --pred <out>/predictions.jsonl --out results/tables/<tên>`.
 
+## Validator v3 (đổi một luật)
+
+Cờ `--validator-rule v3` (mặc định `upstream`) chỉ đổi luật `contradicted` trong prompt FinalValidatorAgent: thay đúng một lần dòng trong `prompts_v3/special_cases_old.txt` bằng `prompts_v3/special_cases_v3.txt`, các prompt khác giữ nguyên byte; chuỗi cũ không xuất hiện đúng 1 lần thì dừng. Chỉ dùng với `--mode vulagent --backend api` (nên kèm `--reuse-prefix-from` để chỉ chạy lại Pruner + Validator). `run_meta.json` ghi khóa `validator_rule`, provenance từng mẫu ghi `validator_rule_v3`. Chi tiết ở [prompts_v3/README.md](prompts_v3/README.md).
+
+## Kết hợp OR(VulAgent, CoT)
+
+`scripts/combine_predictions.py` kết hợp hai file `predictions.jsonl` cùng tập idx theo `--rule or|and` (`--unknown-policy fallback` lấy nguồn kia khi một nguồn `unknown`) và ghi `predictions.jsonl` + `combine_meta.json` để chấm bằng `metrics.py`; `--gt GT --mcnemar P1 P2` tính McNemar chính xác hai phía mức mẫu. Giao thức và lệnh ở [PLAN §0.2](PLAN.md).
+
 ## Kiểm chứng tĩnh v2 trên SEVEN
 
 Giao thức và ngưỡng quyết định đã khóa trong [PLAN.md §0.2](PLAN.md#02-tiêu-chí-4-1đ-cải-tiến-có-đối-chứng). V2 dùng cùng hàm, context và model với lượt Haiku đối chứng. Chế độ này đọc CWE và vị trí của candidate từ đầu ra Aggregator đã lưu. Pruner ghi nhận bằng chứng theo ID và Validator xét toàn bộ danh sách gốc.

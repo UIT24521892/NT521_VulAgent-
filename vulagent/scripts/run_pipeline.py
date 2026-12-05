@@ -45,7 +45,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from llm import (DEFAULT_MAX_TOKENS, AnthropicBackend, LLMError, OpenAICompatBackend,  # noqa: E402
                  PrefixReplayBackend, ReplayBackend)
 from pipeline import (DIRECT, PRUNER, V2_PRUNER_MAX_TOKENS,  # noqa: E402
-                      VALIDATOR, PromptStore, Sample, analyse,
+                      VALIDATOR, PromptStore, Sample, ValidatorRuleError,
+                      ValidatorRulePromptStore, analyse,
                       analyse_cot, analyse_direct_oracle, analyse_vulagent_oracle,
                       analyse_vultrial_oracle, oracle_cwe_from_record, verify_candidates)
 from rq5 import (DIRECT_ORACLE, ORACLE_MODES, VULAGENT_ORACLE,  # noqa: E402
@@ -58,6 +59,7 @@ from portable import (lock_exclusive_nonblocking, path_from_meta, posix_str,  # 
 UPSTREAM = ROOT / "upstream" / "VulAgent"
 DEFAULT_PROMPTS = UPSTREAM / "Quickly reproduce the experiment" / "prompt_template"
 VERIFICATION_PROMPTS = ROOT / "prompts_v2"
+VALIDATOR_RULE_DIR = ROOT / "prompts_v3"
 COT_PROMPTS = ROOT / "prompts_cot"
 FIXTURE_IDX = re.compile(r"_(\d+)_full\.json$")
 RQ5_DIR = UPSTREAM / "Ablation_study_RQ5"
@@ -188,6 +190,11 @@ def run_pipeline(stack: ExitStack) -> int:
     ap.add_argument("--reuse-prefix-from", type=Path, metavar="BASELINE_DIR",
                     help="Phát lại output MetaAgent → TriggerPlanner từ trace của lượt này; "
                          "chỉ gọi API cho UnifiedPruner + FinalValidator (RQ3 tách biến)")
+    ap.add_argument("--validator-rule", choices=["upstream", "v3"], default="upstream",
+                    help="upstream: prompt FinalValidatorAgent nguyên bản; v3: chỉ đổi luật "
+                         "'contradicted' (thay prompts_v3/special_cases_old.txt bằng "
+                         "special_cases_v3.txt, đúng 1 lần; xem prompts_v3/README.md). "
+                         "Chỉ dùng với --mode vulagent --backend api")
     ap.add_argument("--ids", help="Chỉ chạy các idx này (phân tách bằng dấu phẩy)")
     ap.add_argument("--ids-file", type=Path, help="File chứa idx, mỗi dòng một idx")
     ap.add_argument("--limit", type=int, help="Chỉ chạy N mẫu đầu (sau khi lọc --ids)")
@@ -214,6 +221,10 @@ def run_pipeline(stack: ExitStack) -> int:
     if args.mode == "cot" and (args.backend != "api" or args.verification_v2_from
                                or args.reuse_prefix_from or "pruner" in args.skip):
         ap.error("--mode cot cần --backend api, không dùng cùng v2, --reuse-prefix-from hay --skip pruner")
+    if args.validator_rule != "upstream" and (
+            args.mode != "vulagent" or args.backend != "api" or args.verification_v2_from):
+        ap.error(f"--validator-rule {args.validator_rule} chỉ dùng với --mode vulagent "
+                 "--backend api, không dùng cùng --verification-v2-from")
     oracle = None
     if args.mode in ORACLE_MODES:
         if (args.verification_v2_from or args.reuse_prefix_from or args.skip
@@ -271,6 +282,21 @@ def run_pipeline(stack: ExitStack) -> int:
             return 2
 
     prompts = oracle.store if oracle is not None else PromptStore(prompt_dir)
+    validator_rule = None
+    if args.validator_rule == "v3":
+        rule_files = [VALIDATOR_RULE_DIR / "special_cases_old.txt", VALIDATOR_RULE_DIR / "special_cases_v3.txt"]
+        try:
+            old_text, new_text = (f.read_text(encoding="utf-8") for f in rule_files)
+            base_sha = prompts.sha256_all()[VALIDATOR]
+            prompts = ValidatorRulePromptStore(prompts, old_text, new_text)
+        except (OSError, KeyError, UnicodeDecodeError, ValidatorRuleError) as e:
+            ap.error(f"không dựng được prompt Validator v3: {e}")
+        validator_rule = {
+            "variant": "v3", "old_sha256": base_sha, "new_sha256": prompts.sha256_all()[VALIDATOR],
+            "files": [posix_str(f.relative_to(ROOT)) for f in rule_files],
+            "rule_sha256": [hashlib.sha256(t.strip("\r\n").encode("utf-8")).hexdigest()
+                            for t in (old_text, new_text)],
+        }
     verification = None
     baseline = {}
     records = read_records(args.data)
@@ -333,6 +359,27 @@ def run_pipeline(stack: ExitStack) -> int:
     if (args.mode in ORACLE_MODES or previous_modes & set(ORACLE_MODES)) and previous_modes - {args.mode}:
         ap.error(f"thư mục --out đã có kết quả chế độ {sorted(previous_modes)}; lượt --mode {args.mode} "
                  "phải dùng thư mục --out riêng (không ghi lẫn chế độ oracle với chế độ khác)")
+
+    out_variants, out_meta = set(), None
+    try:
+        if (args.out / "predictions.jsonl").exists():
+            for line in (args.out / "predictions.jsonl").read_bytes().split(b"\n"):
+                if line.strip():
+                    out_variants.add(json.loads(line).get("provenance", {}).get("variant"))
+        if (args.out / "run_meta.json").exists():
+            out_meta = json.loads((args.out / "run_meta.json").read_text(encoding="utf-8"))
+        out_meta_v3 = isinstance(out_meta, dict) and \
+            (out_meta.get("validator_rule") or {}).get("variant") == "v3"
+    except (OSError, ValueError, AttributeError) as e:
+        ap.error(f"không đọc được kết quả cũ trong --out để kiểm biến thể validator: {e}")
+    if validator_rule is not None:
+        if out_variants - {"validator_rule_v3"} or (out_meta is not None and not out_meta_v3):
+            ap.error("--out đã có kết quả không phải biến thể validator_rule_v3 "
+                     "(dự đoán khác biến thể hoặc run_meta không có khóa validator_rule); "
+                     "lượt --validator-rule v3 phải dùng thư mục --out riêng")
+    elif "validator_rule_v3" in out_variants or out_meta_v3:
+        ap.error("--out đã có kết quả biến thể validator_rule_v3; "
+                 "lượt --validator-rule upstream phải dùng thư mục --out riêng")
 
     (args.out / "traces").mkdir(parents=True, exist_ok=True)
     pred_path = args.out / "predictions.jsonl"
@@ -404,6 +451,8 @@ def run_pipeline(stack: ExitStack) -> int:
                     trace = json.loads(tpath.read_text(encoding="utf-8"))["trace"]
                     backend = PrefixReplayBackend(trace, api_backend, prefix["live_agents"])
                     provenance["prefix_from"] = posix_str(tpath)
+                if validator_rule is not None:
+                    provenance["variant"] = "validator_rule_v3"
 
             sample = Sample.from_record(rec)
             if verification is not None:
@@ -466,6 +515,7 @@ def run_pipeline(stack: ExitStack) -> int:
         "replay_dir": posix_str(args.replay_dir) if args.replay_dir else None,
         "model": api_backend.model if api_backend else "upstream-published-output",
         "max_tokens": api_backend.max_tokens if api_backend else None,
+        "effort": getattr(api_backend, "effort", None),
         "upstream_commit": upstream_commit(),
         "upstream_quirks": None if oracle is not None else not args.no_upstream_quirks,
         "skip": args.skip,
@@ -482,6 +532,8 @@ def run_pipeline(stack: ExitStack) -> int:
         meta["verification"] = verification
     if prefix is not None:
         meta["prefix_replay"] = prefix
+    if validator_rule is not None:
+        meta["validator_rule"] = validator_rule
     if oracle is not None:
         src = oracle.source_file.resolve()
         # đường dẫn tương đối theo vulagent/ khi có thể, để run_meta không mang đường dẫn máy cá nhân

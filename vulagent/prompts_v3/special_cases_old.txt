@@ -1,0 +1,1 @@
+- If a path assumption is marked `"contradicted"` by UnifiedPrunerAgent → treat the path as invalid.

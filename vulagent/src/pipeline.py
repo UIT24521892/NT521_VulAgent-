@@ -103,6 +103,43 @@ class PromptStore:
                 for p in sorted(self.root.glob("*.txt"), key=lambda p: p.name)}
 
 
+class ValidatorRuleError(ValueError):
+    """Chuỗi luật cũ không xuất hiện đúng một lần trong prompt FinalValidatorAgent."""
+
+
+class ValidatorRulePromptStore:
+    """PromptStore bọc: thay đúng một lần luật cũ bằng luật mới trong prompt FinalValidatorAgent
+    (biến thể v3); các agent khác giữ nguyên byte. `old`/`new` đã strip dấu xuống dòng cuối."""
+
+    def __init__(self, inner: PromptStore, old: str, new: str):
+        self._inner = inner
+        self.root = inner.root
+        self.old, self.new = old.strip("\r\n"), new.strip("\r\n")
+        if not self.old or not self.new:
+            raise ValidatorRuleError("file luật cũ/mới rỗng")
+        self._validator = self._replace(inner.get(VALIDATOR))
+
+    def _replace(self, text: str) -> str:
+        n = text.count(self.old)
+        if n != 1:
+            raise ValidatorRuleError(
+                f"luật cũ phải xuất hiện đúng 1 lần trong prompt {VALIDATOR}, thấy {n} lần")
+        return text.replace(self.old, self.new)
+
+    def has(self, agent: str) -> bool:
+        return self._inner.has(agent)
+
+    def get(self, agent: str) -> str:
+        return self._validator if agent == VALIDATOR else self._inner.get(agent)
+
+    def sha256_all(self) -> dict[str, str]:
+        """Như PromptStore.sha256_all, riêng FinalValidatorAgent băm trên prompt đã thay
+        (xuống dòng đã chuẩn hóa về LF như bản gốc)."""
+        h = self._inner.sha256_all()
+        h[VALIDATOR] = hashlib.sha256(self._validator.replace("\r\n", "\n").encode("utf-8")).hexdigest()
+        return h
+
+
 # ───────────────────────── Parse ─────────────────────────
 _FENCE = re.compile(r"```(?:json|[a-zA-Z]+)?\s*([\s\S]*?)\s*```", re.I)
 
