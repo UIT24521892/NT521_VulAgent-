@@ -459,7 +459,11 @@ Kịch bản ở [demo_script.md](demo_script.md) (T4, bản nháp 2026-12-04; v
 | Python | ≥ 3.10; phần offline chỉ dùng thư viện chuẩn; thư viện `anthropic` chỉ cần khi chạy `--backend api --provider anthropic` (`openai` khi `--provider dashscope`) |
 | Commit lúc soạn báo cáo | `94fa1a7` (`main`); lượt v3 chạy ở `7060023`, kết quả ghi ở `72cb6bd` (nhánh `vulagent-tc4-v3-or`) `[CHƯA CHỐT: commit nộp bài]` |
 | Commit của từng lượt chạy | RQ3 không context `3b4a4d1`; RQ3 tách biến `59039d3`; CoT + PrimeVul `fc236cb`; kết quả phụ 16.000 token `daa262b`; pilot v2 và kết quả: `adda312` (theo [error_analysis](error_analysis.md) và [review_rq3_pilot](review_rq3_pilot.md)); lượt SEVEN gốc: `[CHƯA CHỐT: commit mã của lượt 2026-11-24; run_meta.json không ghi commit]` |
-| Dữ liệu thô | `results/raw/` bị gitignore; chia sẻ qua `vulagent_raw_2026-12-01.zip`, sha256 `444BC96AE08147C8AB4DCAF46E405082FF26D73394A7290950B4F9E9058C337E` ([review_rq3_pilot](review_rq3_pilot.md)). Zip này lập ngày 2026-12-01, trước lượt v3 và OR, nên chưa có `seven_claude_haiku_v3/`, `seven_or_vulagent_cot/`, `primevul100_or_vulagent_cot/`: `[CHƯA CHỐT: zip bổ sung]` |
+| Dữ liệu thô | `results/raw/` bị gitignore; chia sẻ qua `vulagent_raw_2026-12-01.zip`, sha256 `444BC96AE08147C8AB4DCAF46E405082FF26D73394A7290950B4F9E9058C337E` ([review_rq3_pilot](review_rq3_pilot.md)). Zip này lập trước lượt v3 và OR, nên thiếu kết quả của các lượt đó. Phần thiếu nằm ở zip bổ sung `vulagent_raw_2026-12-06_bosung.zip` (4,9 MB, 888 mục, sha256 `8998bc332f649868fb87d19af79dfefb7bc490faf7d3fe9087ec8b7a8ec3b3f1`).
+
+Zip bổ sung gồm `seven_claude_haiku_v3/`, `seven_or_vulagent_cot/`, `primevul100_or_vulagent_cot/`, `seven_claude_haiku_ctx_prefix{,_parts}/` và bản đủ 166 mẫu của `rq5_claude_haiku_vulagent/`.
+
+Cách dùng: từ thư mục `vulagent/`, bung zip 12-01 trước rồi bung zip bổ sung, cho ghi đè. Cả hai zip đều có đường dẫn bắt đầu bằng `results/raw/`. |
 | API key | Đọc từ biến môi trường / `.env` (mẫu [.env.example](../.env.example)), không commit |
 
 ### 8.2 Lệnh (không tốn phí; lệnh gọi API ở 8.3)
